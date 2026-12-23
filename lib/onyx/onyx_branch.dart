@@ -19,10 +19,11 @@ class OnyxEntry {
       path, j['sha'] as String, DateTime.parse(j['modified'] as String), j['size'] as int);
 }
 
-/// The branch holding the latest version of each notebook, without history:
-/// kept apart from the notes, so that these stay light to sync.
+/// The repository holding the latest version of each notebook, without
+/// history: kept apart from the notes, so that these stay light to sync.
 abstract class OnyxBranch {
-  /// Commit of the branch, or null when it does not exist yet.
+  /// Commit of the branch, or null when it is not found: wrong name, deleted,
+  /// or out of the token's reach.
   Future<String?> head();
 
   Future<List<OnyxEntry>> list(String head);
@@ -37,14 +38,13 @@ abstract class OnyxBranch {
 const _indexPath = 'index.json';
 
 class GithubOnyxBranch implements OnyxBranch {
-  final String branch;
   final GithubRemote _api;
-  GithubOnyxBranch(this._api, {this.branch = 'onyx'});
+  GithubOnyxBranch(this._api);
 
   @override
   Future<String?> head() async {
     try {
-      return (await _api.send('GET', '/git/ref/heads/$branch'))['object']['sha'] as String;
+      return await _api.headSha();
     } on RemoteException catch (e) {
       if (e.status == 404) return null;
       rethrow;
@@ -93,10 +93,9 @@ class GithubOnyxBranch implements OnyxBranch {
   Future<void> put(Map<String, List<int>> files, {required DateTime now}) async {
     final shas = {for (final e in files.entries) e.key: await _blob(e.value)};
     // Read after the long uploads, so that the list is as fresh as possible.
-    final at = await head();
+    final at = await _api.headSha();
     final all = {
-      if (at != null)
-        for (final e in await list(at)) e.path: e,
+      for (final e in await list(at)) e.path: e,
       for (final e in files.entries) e.key: OnyxEntry(e.key, shas[e.key]!, now, e.value.length),
     };
     final index = await _blob(utf8.encode(const JsonEncoder.withIndent(' ')
@@ -110,11 +109,7 @@ class GithubOnyxBranch implements OnyxBranch {
     // No parent: old versions are dropped, and the repository stays small.
     final commit = await _api.send('POST', '/git/commits',
         body: {'message': 'notebooks: ${files.keys.join(', ')}', 'tree': tree['sha'], 'parents': <String>[]});
-    if (at == null) {
-      await _api.send('POST', '/git/refs', body: {'ref': 'refs/heads/$branch', 'sha': commit['sha']});
-    } else {
-      await _api.send('PATCH', '/git/refs/heads/$branch', body: {'sha': commit['sha'], 'force': true});
-    }
+    await _api.send('PATCH', '/git/refs/heads/${_api.branch}', body: {'sha': commit['sha'], 'force': true});
   }
 }
 
@@ -124,6 +119,7 @@ class FakeOnyxBranch implements OnyxBranch {
   final blobs = <String, List<int>>{};
   int puts = 0, fetches = 0;
   Object? fail;
+  bool missing = false;
 
   /// A path that GitHub does not accept.
   String? refused;
@@ -135,7 +131,7 @@ class FakeOnyxBranch implements OnyxBranch {
   @override
   Future<String?> head() async {
     _call();
-    return puts == 0 ? null : 'c$puts';
+    return missing ? null : 'c$puts';
   }
 
   @override

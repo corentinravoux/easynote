@@ -113,10 +113,11 @@ class OnyxUploader {
       final files = await pdfs(folder);
       found = files.length;
       final at = await branch.head();
-      final remote = {
-        if (at != null)
-          for (final e in await branch.list(at)) e.path: e.sha,
-      };
+      if (at == null) {
+        return OnyxResult(clock(),
+            found: found, error: 'The notebooks repository was not found: check its name and the access of the token.');
+      }
+      final remote = {for (final e in await branch.list(at)) e.path: e.sha};
       // Smallest first: a slow connection then only holds back large ones.
       final stats = {for (final e in files.entries) e.key: await e.value.stat()};
       for (final path in files.keys.toList()..sort((a, b) => stats[a]!.size.compareTo(stats[b]!.size))) {

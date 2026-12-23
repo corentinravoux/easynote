@@ -7,7 +7,6 @@ import 'package:path_provider/path_provider.dart';
 
 import 'app/controller.dart';
 import 'app/settings.dart';
-import 'onyx/onyx_branch.dart';
 import 'onyx/onyx_library.dart';
 import 'platform/onyx_job.dart';
 import 'platform/widget_bridge.dart';
@@ -96,10 +95,7 @@ class _EasyNoteAppState extends State<EasyNoteApp> {
           ? '${_settings.owner}/${_settings.repo}@${_settings.branch}'
           : null,
     );
-    _notebooks = OnyxLibrary(Directory('${widget.dataDir.path}/notebooks'), () {
-      final r = _remote(timeout: const Duration(minutes: 5));
-      return r == null ? null : GithubOnyxBranch(r);
-    });
+    _notebooks = OnyxLibrary(Directory('${widget.dataDir.path}/notebooks'), () => onyxBranch(_settings, _token));
     _c.onSynced = _notebooks.refresh;
     _c.addListener(() => _bridge.update(_c.recent()));
     _lifecycle = AppLifecycleListener(
@@ -167,10 +163,10 @@ class _EasyNoteAppState extends State<EasyNoteApp> {
         .catchError((Object _) {});
   }
 
-  GithubRemote? _remote({Duration timeout = const Duration(seconds: 20)}) {
+  GithubRemote? _remote() {
     final t = _token;
     if (!_settings.configured || t == null || t.isEmpty) return null;
-    return GithubRemote(owner: _settings.owner, repo: _settings.repo, branch: _settings.branch, token: t, timeout: timeout);
+    return GithubRemote(owner: _settings.owner, repo: _settings.repo, branch: _settings.branch, token: t);
   }
 
   Future<AppExitResponse> _beforeExit() async {

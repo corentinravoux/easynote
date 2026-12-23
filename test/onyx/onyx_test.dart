@@ -99,6 +99,13 @@ void main() {
       folder.createSync();
     });
 
+    test('repository out of reach: said, and nothing is sent', () async {
+      pdf('Ideas.pdf', 'a');
+      branch.missing = true;
+      expect((await uploader().run())!.error, startsWith('The notebooks repository was not found'));
+      expect(branch.puts, 0);
+    });
+
     test('two runs at once: the second gives way', () async {
       pdf('Ideas.pdf', 'a');
       final r = await Future.wait([uploader().run(), uploader().run()]);
@@ -145,10 +152,10 @@ void main() {
     });
   });
 
-  test('GitHub: the branch is made, then replaced without a parent', () async {
+  test('GitHub: the branch is replaced without a parent', () async {
     final blobs = <String, List<int>>{};
     var tree = <dynamic>[];
-    String? ref;
+    var ref = 'c0';
     final calls = <String>[];
     http.Response json(Object b, [int status = 200]) => http.Response(jsonEncode(b), status);
     final api = GithubOnyxBranch(GithubRemote(
@@ -157,7 +164,7 @@ void main() {
         final path = req.url.path.replaceFirst('/repos/o/r/git', '');
         final body = req.body.isEmpty ? null : jsonDecode(req.body);
         calls.add('${req.method} $path');
-        if (path == '/ref/heads/onyx') return ref == null ? json({}, 404) : json({'object': {'sha': ref}});
+        if (path == '/ref/heads/main') return json({'object': {'sha': ref}});
         if (path.startsWith('/trees/')) return json({'truncated': false, 'tree': tree});
         if (path == '/blobs') {
           final bytes = base64.decode(body['content'] as String);
@@ -174,15 +181,14 @@ void main() {
           expect(body['parents'], isEmpty);
           return json({'sha': 'c${calls.length}'}, 201);
         }
-        expect(req.method == 'POST' ? body['ref'] : body['force'], req.method == 'POST' ? 'refs/heads/onyx' : true);
+        expect([req.method, path, body['force']], ['PATCH', '/refs/heads/main', true]);
         ref = body['sha'] as String;
         return json({});
       }),
     ));
-    expect(await api.head(), isNull);
+    tree = [{'path': 'README.md', 'type': 'blob', 'sha': 'r', 'size': 1}];
     await api.put({'a.pdf': [1]}, now: DateTime.utc(2026, 5, 1));
     await api.put({'b/c.pdf': [2, 3]}, now: DateTime.utc(2026, 5, 2));
-    expect(calls.where((c) => c == 'POST /refs').length, 1);
     final l = await api.list((await api.head())!);
     expect([for (final e in l) (e.path, e.modified, e.size)],
         [('a.pdf', DateTime.utc(2026, 5, 1), 1), ('b/c.pdf', DateTime.utc(2026, 5, 2), 2)]);

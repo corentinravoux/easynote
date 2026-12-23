@@ -8,6 +8,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 class Settings {
   String owner;
   String repo;
+
+  /// A second repository of the same owner, for the handwritten notebooks.
+  /// Empty: no notebooks.
+  String notebooksRepo;
   String branch;
   String device;
   bool eink;
@@ -23,6 +27,7 @@ class Settings {
   Settings({
     this.owner = '',
     this.repo = '',
+    this.notebooksRepo = '',
     this.branch = 'main',
     this.device = '',
     this.eink = false,
@@ -35,6 +40,7 @@ class Settings {
   Map<String, dynamic> toJson() => {
         'owner': owner,
         'repo': repo,
+        'notebooksRepo': notebooksRepo,
         'branch': branch,
         'device': device,
         'eink': eink,
@@ -45,6 +51,7 @@ class Settings {
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
         owner: j['owner'] as String? ?? '',
         repo: j['repo'] as String? ?? '',
+        notebooksRepo: j['notebooksRepo'] as String? ?? '',
         branch: j['branch'] as String? ?? 'main',
         device: j['device'] as String? ?? '',
         eink: j['eink'] as bool? ?? false,

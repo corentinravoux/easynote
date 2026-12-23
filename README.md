@@ -104,12 +104,21 @@ Without such a note, nothing changes.
 ## Handwritten notebooks
 
 For an Android tablet whose own note app can export notebooks as PDF to a
-folder: in **Settings**, switch on **Send notebooks**, allow access to files, and
-give the folder. New and changed PDFs then go to the branch `onyx` of the same
-repository when easynote opens, and about every hour in the background. Every
-device lists them under **Notebooks** and downloads one when you open it.
+folder.
 
-- Only the latest version is kept, so the repository stays small.
+1. Create a second **private** repository with a README, for the notebooks only,
+   and add it to the repositories of your token. Your notes then stay light to
+   sync.
+2. On every device, give its name in **Settings**, **Notebooks repository**.
+3. On the tablet, switch on **Send notebooks**, allow access to files, and give
+   the folder.
+
+New and changed PDFs go out when easynote opens, and about every hour in the
+background. Every device lists them under **Notebooks** and downloads one when
+you open it.
+
+- Only the latest version is kept, and each upload replaces the history, so keep
+  nothing but notebooks in that repository.
 - Nothing is ever deleted, neither on the tablet nor on GitHub.
 - A PDF above 40 MB is not sent, and Settings says which one.
 - A notebook named after a day, such as `28_4_26` (day, month, year), is sorted

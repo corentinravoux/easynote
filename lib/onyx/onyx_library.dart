@@ -83,7 +83,7 @@ class OnyxLibrary extends ChangeNotifier {
     try {
       final head = await b.head();
       if (head == _head) return;
-      // Null when the branch was deleted, to remove the notebooks everywhere.
+      // Null when the repository was deleted, to remove the notebooks everywhere.
       final entries = head == null ? <OnyxEntry>[] : await b.list(head);
       _set(head, entries);
       await _list.writeAsString(jsonEncode({'head': head, 'files': {for (final e in entries) e.path: e.toJson()}}));

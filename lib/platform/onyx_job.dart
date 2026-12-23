@@ -12,21 +12,29 @@ import '../sync/github_remote.dart';
 
 File onyxCache(Directory dataDir) => File('${dataDir.path}/onyx_upload.json');
 
+/// Null when no repository is set for the notebooks. Uploads are long, hence
+/// the timeout.
+OnyxBranch? onyxBranch(Settings s, String? token) {
+  if (!s.configured || s.notebooksRepo.isEmpty || token == null || token.isEmpty) return null;
+  return GithubOnyxBranch(GithubRemote(
+    owner: s.owner,
+    repo: s.notebooksRepo,
+    branch: 'main',
+    token: token,
+    timeout: const Duration(minutes: 5),
+  ));
+}
+
 /// Null when this device does not send notebooks.
 OnyxUploader? onyxUploader(Directory dataDir, Settings s, String? token, {bool Function()? cancelled}) {
   final folder = s.onyxDir;
-  if (folder == null || !s.configured || token == null || token.isEmpty) return null;
+  final branch = onyxBranch(s, token);
+  if (folder == null || branch == null) return null;
   return OnyxUploader(
     folder: Directory(folder),
     cache: onyxCache(dataDir),
     cancelled: cancelled,
-    branch: GithubOnyxBranch(GithubRemote(
-      owner: s.owner,
-      repo: s.repo,
-      branch: s.branch,
-      token: token,
-      timeout: const Duration(minutes: 5),
-    )),
+    branch: branch,
   );
 }
 

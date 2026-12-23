@@ -39,6 +39,7 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   late final _owner = TextEditingController(text: widget.settings.owner);
   late final _repo = TextEditingController(text: widget.settings.repo);
+  late final _books = TextEditingController(text: widget.settings.notebooksRepo);
   late final _branch = TextEditingController(text: widget.settings.branch);
   late final _device = TextEditingController(text: widget.settings.device);
   late final _notesDir = TextEditingController(text: widget.settings.notesDir ?? '');
@@ -103,6 +104,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Settings _collect() => Settings(
         owner: _owner.text.trim(),
         repo: _repo.text.trim(),
+        notebooksRepo: _books.text.trim(),
         branch: _branch.text.trim().isEmpty ? 'main' : _branch.text.trim(),
         device: _device.text.trim(),
         eink: _eink,
@@ -128,6 +130,12 @@ class _SettingsPageState extends State<SettingsPage> {
       try {
         await GithubRemote(owner: s.owner, repo: s.repo, branch: s.branch, token: token).headSha();
         result = 'Connected. ${s.owner}/${s.repo} on ${s.branch} is reachable.';
+        final books = onyxBranch(s, token);
+        if (books != null) {
+          result += await books.head() == null
+              ? ' ${s.owner}/${s.notebooksRepo} is not: check its name, and add it to the repositories of the token.'
+              : ' So is ${s.owner}/${s.notebooksRepo}.';
+        }
       } on AuthException {
         result = 'GitHub refused the token. Check that it has Contents read and write on this repository.';
       } on RemoteException catch (e) {
@@ -233,6 +241,10 @@ class _SettingsPageState extends State<SettingsPage> {
                   field('Owner', _owner, hint: 'your GitHub user name'),
                   field('Repository', _repo, hint: 'the private notes repository'),
                   field('Branch', _branch, hint: 'main'),
+                  field('Notebooks repository', _books,
+                      hint: 'optional',
+                      help: 'A second private repository of the same owner, for handwritten notebooks sent by a tablet. '
+                          'The token needs access to both.'),
                   field(
                     'Token',
                     _token,
@@ -274,7 +286,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       onChanged: _toggleOnyx,
                       title: Text('Send notebooks', style: TextStyle(color: p.ink, fontWeight: FontWeight.w700)),
                       subtitle: Text(
-                          'For a tablet whose note app exports PDFs. They go to the branch “onyx” of the repository, '
+                          'For a tablet whose note app exports PDFs. They go to the notebooks repository set above, '
                           'latest version only, and can be read on every device.',
                           style: TextStyle(color: p.muted)),
                     ),
