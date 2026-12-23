@@ -75,7 +75,7 @@ The app installs into `~/.local/share/easynote/app` with a menu entry. Run
 the same commands again to update.
 
 > [!NOTE]
-> From version 1.1.0 on, releases are signed with a permanent key, and a new
+> From version 1.1.1 on, releases are signed with a permanent key, and a new
 > version installs over the old one. Coming from 1.0, uninstall easynote once
 > first. Your notes are safe on GitHub; only the settings need re-entering.
 
