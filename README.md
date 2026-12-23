@@ -75,10 +75,9 @@ The app installs into `~/.local/share/easynote/app` with a menu entry. Run
 the same commands again to update.
 
 > [!NOTE]
-> Releases are not yet signed with a permanent key, so Android may refuse
-> to install a new version over an old one ("App not installed"). Uninstall
-> easynote and install the new APK. Your notes are safe on GitHub; only the
-> settings need re-entering.
+> From version 1.1.0 on, releases are signed with a permanent key, and a new
+> version installs over the old one. Coming from 1.0, uninstall easynote once
+> first. Your notes are safe on GitHub; only the settings need re-entering.
 
 ## The Today board
 
