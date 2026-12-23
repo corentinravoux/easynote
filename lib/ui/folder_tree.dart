@@ -4,7 +4,7 @@ import '../app/controller.dart';
 import '../store/paths.dart';
 import 'theme.dart';
 
-/// Desktop sidebar: Recent, the top level, and the folder tree.
+/// Desktop sidebar: Today, Recent, the top level, and the folder tree.
 class FolderTree extends StatefulWidget {
   final AppController controller;
   final void Function(String folder) onSelect;
@@ -79,6 +79,14 @@ class _FolderTreeState extends State<FolderTree> {
             ),
           ]),
         ),
+        if (c.today != null)
+          _TreeRow(
+            label: 'Today',
+            icon: Icons.today_outlined,
+            depth: 0,
+            selected: selected == todayFolder,
+            onTap: () => widget.onSelect(todayFolder),
+          ),
         _TreeRow(
           label: 'Recent',
           icon: Icons.history,

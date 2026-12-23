@@ -13,6 +13,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+const today = '# Today\n'
+    '- Friday 1 May 2026, list for Monday 4 May\n'
+    '- Notebook of 28 April, unchanged\n'
+    '- [x] Renew the train card\n'
+    '  - It expires tonight\n'
+    '- [ ] Compare the two quotes for the roof before calling back\n'
+    '  - The second one arrived on Tuesday (notebook p. 3 ★)\n'
+    '- [ ] Answer the letter from the library\n'
+    '  - The books are ready; only the date is missing\n'
+    '- [ ] Plan the menu for the birthday\n'
+    '  - Three weeks left, and two guests have replied (notebook p. 1 ★)\n'
+    '- [ ] Book the table for Friday\n'
+    '  - Tables fill up from Monday on\n'
+    '## Later\n'
+    '- [ ] ★ Repaint the garden gate before the summer\n'
+    '- [ ] ★ Choose the photos for the album\n'
+    '- [ ] Sort the old magazines\n'
+    '## Waiting\n'
+    '- Reply of the plumber, mid-May\n'
+    '- Parcel from the bookshop\n';
+
 const sample = {
   'inbox.md': '# Inbox\n- ask about the mock catalogue release\n- [ ] book the room for Thursday\n',
   'reading.md': '# Reading list\n- [x] Kaiser 1987\n- [ ] Hamilton 1998 review\n- [ ] Percival & White 2009\n',
@@ -51,9 +72,12 @@ void main() {
     await loadFonts();
   });
 
-  Future<void> seed() async {
+  Future<void> seed({bool withToday = false}) async {
     tmp = Directory.systemTemp.createTempSync('easynote_screens_');
-    final remote = FakeRemote({for (final e in sample.entries) e.key: utf8.encode(e.value)});
+    final remote = FakeRemote({
+      for (final e in sample.entries) e.key: utf8.encode(e.value),
+      if (withToday) 'today.md': utf8.encode(today),
+    });
     final store = await LocalStore.open(Directory('${tmp.path}/n'), File('${tmp.path}/s.json'));
     c = AppController(store: store, remoteFactory: () => remote, device: 'laptop');
     await c.sync();
@@ -66,8 +90,9 @@ void main() {
     }
   }
 
-  Future<void> shot(WidgetTester t, String name, Size size, Palette p, Brightness b, Widget Function() home) async {
-    await t.runAsync(seed);
+  Future<void> shot(WidgetTester t, String name, Size size, Palette p, Brightness b, Widget Function() home,
+      {bool withToday = false}) async {
+    await t.runAsync(() => seed(withToday: withToday));
     t.view.physicalSize = size * 2;
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
@@ -120,4 +145,18 @@ void main() {
     await shot(t, 'phone-home-eink', phone, Palette.eink, Brightness.light,
         () => HomePage(controller: c, onSettings: () {}));
   });
+
+  for (final (name, size, p, b) in [
+    ('desktop-today-light', desk, Palette.light, Brightness.light),
+    ('desktop-today-dark', desk, Palette.dark, Brightness.dark),
+    ('phone-today-light', phone, Palette.light, Brightness.light),
+    ('tablet-today-eink', const Size(702, 936), Palette.eink, Brightness.light),
+  ]) {
+    testWidgets(name, (t) async {
+      await shot(t, name, size, p, b, () {
+        c.folder = todayFolder;
+        return HomePage(controller: c, onSettings: () {}, now: DateTime(2026, 5, 4));
+      }, withToday: true);
+    });
+  }
 }

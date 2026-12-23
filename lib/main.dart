@@ -75,6 +75,8 @@ class _EasyNoteAppState extends State<EasyNoteApp> {
   late final AppController _c;
   late final AppLifecycleListener _lifecycle;
   StreamSubscription<Uri>? _launches;
+  late final Timer _refresh;
+  DateTime _seen = DateTime.now();
 
   @override
   void initState() {
@@ -89,10 +91,15 @@ class _EasyNoteAppState extends State<EasyNoteApp> {
     );
     _c.addListener(() => _bridge.update(_c.recent()));
     _lifecycle = AppLifecycleListener(
-      onResume: Platform.isAndroid ? _c.sync : null,
+      onResume: _onResume,
       onExitRequested: _beforeExit,
     );
+    // A window left open still gets the list and notes of other devices.
+    _refresh = Timer.periodic(const Duration(minutes: 30), (_) {
+      if (_c.flushEditor == null) _c.sync();
+    });
     _c.reload().then((_) {
+      _c.folder = _c.homeFolder;
       // Widget taps are handled once the notes are loaded, so a cold start
       // from the widget can open the note it names.
       _launches = _bridge.launches().listen(_onLaunch);
@@ -101,6 +108,16 @@ class _EasyNoteAppState extends State<EasyNoteApp> {
         WidgetsBinding.instance.addPostFrameCallback((_) => _openSettings());
       }
     });
+  }
+
+  /// The first time the app is looked at on a new day, it shows Today.
+  void _onResume() {
+    final now = DateTime.now();
+    if (!DateUtils.isSameDay(now, _seen) && _c.flushEditor == null && _c.query.isEmpty) {
+      _c.folder = _c.homeFolder;
+    }
+    _seen = now;
+    if (Platform.isAndroid) _c.sync();
   }
 
   GithubRemote? _remote() {
@@ -158,6 +175,7 @@ class _EasyNoteAppState extends State<EasyNoteApp> {
   void dispose() {
     _launches?.cancel();
     _lifecycle.dispose();
+    _refresh.cancel();
     super.dispose();
   }
 

@@ -9,6 +9,7 @@ import 'folder_tree.dart';
 import 'note_grid.dart';
 import 'sync_badge.dart';
 import 'theme.dart';
+import 'today_view.dart';
 
 /// All notes: folder tree and card grid on wide screens; breadcrumbs, folder
 /// tabs and cards on narrow ones.
@@ -16,7 +17,10 @@ class HomePage extends StatefulWidget {
   final AppController controller;
   final VoidCallback onSettings;
 
-  const HomePage({super.key, required this.controller, required this.onSettings});
+  /// Today's date, set in tests and screenshots.
+  final DateTime? now;
+
+  const HomePage({super.key, required this.controller, required this.onSettings, this.now});
 
   @override
   State<HomePage> createState() => HomePageState();
@@ -34,7 +38,7 @@ class HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  String get _targetFolder => c.folder == recentFolder ? '' : c.folder;
+  String get _targetFolder => c.folder == recentFolder || c.folder == todayFolder ? '' : c.folder;
 
   Future<void> openNote(String? path, {String? folder}) async {
     await Navigator.of(context).push(MaterialPageRoute(
@@ -203,8 +207,7 @@ class HomePageState extends State<HomePage> {
                 ),
               ]),
             ),
-            _heading(p, pad: 24),
-            Expanded(child: _grid(context)),
+            ..._content(context, pad: 24),
           ]),
         ),
       ]),
@@ -214,12 +217,14 @@ class HomePageState extends State<HomePage> {
   Widget _narrow(BuildContext context) {
     final p = context.palette;
     return PopScope(
-      canPop: c.folder.isEmpty && c.query.isEmpty,
+      canPop: c.folder == c.homeFolder && c.query.isEmpty,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (c.query.isNotEmpty) {
           _search.clear();
           c.query = '';
+        } else if (c.folder.isEmpty) {
+          c.folder = c.homeFolder;
         } else if (c.folder == recentFolder) {
           c.folder = '';
         } else {
@@ -256,11 +261,60 @@ class HomePageState extends State<HomePage> {
                 ),
               ]),
             ),
-            _heading(p, pad: 12),
-            Expanded(child: _grid(context)),
+            if (_tabs) _topTabs(p),
+            ..._content(context, pad: 12),
           ]),
         ),
       ),
+    );
+  }
+
+  bool get _searching => c.query.trim().isNotEmpty;
+
+  /// On narrow screens, Today and Notes are two tabs; there is no tree.
+  bool get _tabs => c.today != null && !_searching && (c.folder == todayFolder || c.folder.isEmpty);
+
+  List<Widget> _content(BuildContext context, {required double pad}) {
+    if (c.folder == todayFolder && !_searching) {
+      return [Expanded(child: TodayView(controller: c, now: widget.now, onEdit: () => openNote(todayPath)))];
+    }
+    return [
+      // The Notes tab already says where we are.
+      if (_tabs && pad < 24) const SizedBox(height: 14) else _heading(context.palette, pad: pad),
+      Expanded(child: _grid(context)),
+    ];
+  }
+
+  Widget _topTabs(Palette p) {
+    Widget tab(String label, String folder) {
+      final on = c.folder == folder;
+      return Expanded(
+        child: Semantics(
+          selected: on,
+          button: true,
+          child: InkWell(
+            onTap: () => _select(folder),
+            child: Container(
+              height: 46,
+              alignment: Alignment.center,
+              foregroundDecoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: on ? p.accent : p.border, width: on ? 3 : 1)),
+              ),
+              child: Text(label,
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: on ? p.ink : p.muted,
+                    fontWeight: on ? FontWeight.w700 : FontWeight.w400,
+                  )),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      child: Row(children: [tab('Today', todayFolder), tab('Notes', '')]),
     );
   }
 

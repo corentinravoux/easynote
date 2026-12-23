@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../format/note.dart';
 import '../format/slug.dart';
+import '../format/today_list.dart';
 import '../store/local_store.dart';
 import '../store/paths.dart';
 import '../sync/remote_repo.dart';
@@ -11,6 +12,12 @@ import '../sync/sync_engine.dart';
 
 /// Virtual folder listing this device's recently opened notes.
 const recentFolder = '@recent';
+
+/// Virtual folder showing [todayPath] as a board.
+const todayFolder = '@today';
+
+/// The dated to-do list, an ordinary note at the top level.
+const todayPath = 'today.md';
 
 class NoteSummary {
   final String path;
@@ -72,6 +79,13 @@ class AppController extends ChangeNotifier {
 
   final Map<String, NoteSummary> _notes = {};
   List<String> _folders = [];
+  TodayList? _today;
+
+  /// The board, or null when there is no dated list.
+  TodayList? get today => _today;
+
+  /// Where the app opens, and where Back ends.
+  String get homeFolder => _today != null ? todayFolder : '';
 
   /// Set by an open editor: saves its text and syncs. Called before the
   /// desktop window closes.
@@ -118,7 +132,8 @@ class AppController extends ChangeNotifier {
           if (_notes[p] != null) _notes[p]!,
       ];
     }
-    return _sorted(_notes.values.where((n) => n.folder == _folder));
+    return _sorted(_notes.values.where((n) =>
+        n.folder == _folder && !(n.path == todayPath && _today != null)));
   }
 
   List<NoteSummary> recent({int limit = 10}) => [
@@ -137,15 +152,47 @@ class AppController extends ChangeNotifier {
   /// Re-read every note from disk.
   Future<void> reload() async {
     _notes.clear();
+    _today = null;
     for (final p in await store.notePaths()) {
       final text = await store.readNote(p);
-      if (text != null) _notes[p] = NoteSummary(p, parseNote(text));
+      if (text != null) _index(p, parseNote(text));
     }
     _folders = await store.folders();
-    if (_folder != recentFolder && _folder.isNotEmpty && !_folders.contains(_folder)) {
+    if (_folder == todayFolder ? _today == null
+        : _folder != recentFolder && _folder.isNotEmpty && !_folders.contains(_folder)) {
       _folder = '';
     }
     notifyListeners();
+  }
+
+  void _index(String path, Note note) {
+    _notes[path] = NoteSummary(path, note);
+    if (path == todayPath) _today = TodayList.of(note);
+  }
+
+  Future<void> _ticks = Future.value();
+
+  /// Tick or untick a line of the board, then sync. The line is looked up in
+  /// the file as it is now, so a list renewed by a sync in between is never
+  /// overwritten.
+  Future<void> tickToday(int index, NoteLine line) async {
+    final saved = _ticks.then((_) => _tick(index, line));
+    _ticks = saved.then((_) {}, onError: (_) {});
+    if (await saved) await sync();
+  }
+
+  Future<bool> _tick(int index, NoteLine line) async {
+    final text = await store.readNote(todayPath);
+    if (text == null) return false;
+    final note = parseNote(text);
+    final at = index < note.lines.length && note.lines[index] == line ? index : note.lines.indexOf(line);
+    if (at < 0) {
+      await reload();
+      return false;
+    }
+    note.lines[at] = line.copyWith(kind: line.kind == ItemKind.done ? ItemKind.todo : ItemKind.done);
+    await saveNote(todayPath, note, push: false, basedOn: text);
+    return true;
   }
 
   Future<Note?> load(String path) async {
@@ -235,7 +282,7 @@ class AppController extends ChangeNotifier {
     }
     if (target != path || onDisk != text) {
       await store.writeNote(target, text);
-      _notes[target] = NoteSummary(target, note);
+      _index(target, note);
     }
     store.touch(target);
     await store.saveState();
@@ -256,7 +303,7 @@ class AppController extends ChangeNotifier {
     final seed = note.title.trim().isNotEmpty
         ? note.title
         : note.lines.firstWhere((l) => l.text.trim().isNotEmpty).text;
-    final path = uniquePath(folder == recentFolder ? '' : folder, seed, _notes.keys.toSet());
+    final path = uniquePath(folder == recentFolder || folder == todayFolder ? '' : folder, seed, _notes.keys.toSet());
     return saveNote(path, note, push: push);
   }
 
