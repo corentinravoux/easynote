@@ -36,7 +36,8 @@ class NonFastForwardException implements Exception {
 class RemoteException implements Exception {
   final String message;
   final bool offline;
-  const RemoteException(this.message, {this.offline = false});
+  final int? status;
+  const RemoteException(this.message, {this.offline = false, this.status});
   @override
   String toString() => 'RemoteException($message)';
 }

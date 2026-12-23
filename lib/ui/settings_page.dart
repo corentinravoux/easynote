@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../app/settings.dart';
+import '../format/today_list.dart' show dayMonth;
+import '../onyx/onyx_uploader.dart';
+import '../platform/onyx_job.dart';
 import '../sync/github_remote.dart';
 import '../sync/remote_repo.dart';
 import 'theme.dart';
@@ -14,12 +17,19 @@ class SettingsPage extends StatefulWidget {
   final String notesPath;
   final Future<void> Function(Settings settings, String? token) onSave;
 
+  /// Result of the last upload of notebooks. Null where they are not sent
+  /// from, that is anywhere but on Android.
+  final File? onyxCache;
+  final FileAccess access;
+
   const SettingsPage({
     super.key,
     required this.settings,
     required this.tokens,
     required this.notesPath,
     required this.onSave,
+    this.onyxCache,
+    this.access = const FileAccess(),
   });
 
   @override
@@ -34,6 +44,11 @@ class _SettingsPageState extends State<SettingsPage> {
   late final _notesDir = TextEditingController(text: widget.settings.notesDir ?? '');
   final _token = TextEditingController();
   late bool _eink = widget.settings.eink;
+  late bool _sendOnyx = widget.settings.onyxDir != null;
+  late final _onyxDir = TextEditingController(text: widget.settings.onyxDir ?? '/storage/emulated/0/note');
+  late final AppLifecycleListener _back;
+  String? _onyxState;
+  OnyxResult? _onyxLast;
   bool _hasToken = false;
   bool _showToken = false;
   String? _test;
@@ -45,6 +60,44 @@ class _SettingsPageState extends State<SettingsPage> {
     widget.tokens.read().then((t) {
       if (mounted) setState(() => _hasToken = t != null && t.isNotEmpty);
     });
+    // Back from the system page where access is given.
+    _back = AppLifecycleListener(onResume: _checkOnyx);
+    final cache = widget.onyxCache;
+    if (cache != null) {
+      _checkOnyx();
+      OnyxUploader.last(cache).then((r) {
+        if (mounted) setState(() => _onyxLast = r);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _back.dispose();
+    super.dispose();
+  }
+
+  /// Says whether the folder can be read and what is in it.
+  Future<void> _checkOnyx() async {
+    if (!_sendOnyx) return;
+    String state;
+    if (!await widget.access.granted()) {
+      state = 'easynote may not read this folder yet. Allow access to all files in the page that opens.';
+    } else {
+      try {
+        final n = (await OnyxUploader.pdfs(Directory(_onyxDir.text.trim()))).length;
+        state = n == 0 ? 'No PDF in this folder yet.' : '$n PDF${n > 1 ? 's' : ''} in this folder.';
+      } on FileSystemException {
+        state = 'This folder does not exist.';
+      }
+    }
+    if (mounted) setState(() => _onyxState = state);
+  }
+
+  Future<void> _toggleOnyx(bool on) async {
+    setState(() => _sendOnyx = on);
+    await _checkOnyx();
+    if (on && !await widget.access.granted()) await widget.access.request();
   }
 
   Settings _collect() => Settings(
@@ -54,6 +107,11 @@ class _SettingsPageState extends State<SettingsPage> {
         device: _device.text.trim(),
         eink: _eink,
         notesDir: _notesDir.text.trim().isEmpty ? null : _notesDir.text.trim(),
+        onyxDir: widget.onyxCache == null
+            ? widget.settings.onyxDir
+            : _sendOnyx && _onyxDir.text.trim().isNotEmpty
+                ? _onyxDir.text.trim()
+                : null,
       );
 
   Future<void> _testConnection() async {
@@ -82,6 +140,18 @@ class _SettingsPageState extends State<SettingsPage> {
         _test = result;
       });
     }
+  }
+
+  static String _describe(OnyxResult r) {
+    String two(int n) => '$n'.padLeft(2, '0');
+    final t = r.at.toLocal();
+    return [
+      'Last run: ${dayMonth(t)}, ${two(t.hour)}:${two(t.minute)}.',
+      if (r.error != null) r.error!,
+      if (r.sent.isNotEmpty || r.error == null) r.sent.isEmpty ? 'Nothing new to send.' : 'Sent: ${r.sent.join(', ')}.',
+      if (r.waiting > 0) '${r.waiting} still being written, sent next time.',
+      if (r.tooLarge.isNotEmpty) 'Too large to send (over 40 MB): ${r.tooLarge.join(', ')}.',
+    ].join(' ');
   }
 
   Future<void> _save() async {
@@ -196,6 +266,30 @@ class _SettingsPageState extends State<SettingsPage> {
                         hint: widget.notesPath,
                         help: 'Where the note files live on this computer. Takes effect after a restart.'),
                 ]),
+                if (widget.onyxCache != null)
+                  section('Handwritten notebooks', [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _sendOnyx,
+                      onChanged: _toggleOnyx,
+                      title: Text('Send notebooks', style: TextStyle(color: p.ink, fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                          'For a tablet whose note app exports PDFs. They go to the branch “onyx” of the repository, '
+                          'latest version only, and can be read on every device.',
+                          style: TextStyle(color: p.muted)),
+                    ),
+                    if (_sendOnyx) ...[
+                      const SizedBox(height: 12),
+                      field('Folder of the PDFs', _onyxDir, help: _onyxState),
+                      OutlinedButton(onPressed: _checkOnyx, child: const Text('Check folder')),
+                      if (_onyxLast != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(_describe(_onyxLast!),
+                              style: TextStyle(fontSize: 14, color: p.ink, height: 1.4)),
+                        ),
+                    ],
+                  ]),
                 section('Display', [
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,

@@ -12,6 +12,9 @@ class FolderTree extends StatefulWidget {
   final VoidCallback onNewFolder;
   final Widget footer;
 
+  /// Number of handwritten notebooks; no entry when zero.
+  final int notebooks;
+
   const FolderTree({
     super.key,
     required this.controller,
@@ -19,6 +22,7 @@ class FolderTree extends StatefulWidget {
     required this.onFolderMenu,
     required this.onNewFolder,
     required this.footer,
+    this.notebooks = 0,
   });
 
   @override
@@ -101,6 +105,15 @@ class _FolderTreeState extends State<FolderTree> {
           selected: selected == '',
           onTap: () => widget.onSelect(''),
         ),
+        if (widget.notebooks > 0)
+          _TreeRow(
+            label: 'Notebooks',
+            icon: Icons.auto_stories_outlined,
+            depth: 0,
+            selected: selected == onyxFolder,
+            onTap: () => widget.onSelect(onyxFolder),
+            count: widget.notebooks,
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 8, 4),
           child: Row(children: [

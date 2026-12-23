@@ -20,13 +20,17 @@
 
 A note is a title, bullets and checkboxes, nothing else. Notes live in
 nested folders. Each device keeps a full copy and syncs only when the app
-opens and when you close a note, so there is no server to run and nothing
-running in the background.
+opens and when you close a note, plus every half hour while it stays open.
+There is no server to run.
 
 - **Desktop:** a folder tree, a grid of note cards, and search across all
   notes, with or without accents.
 - **Android (phone, e-ink tablet):** the same app, plus a home-screen widget
   listing your recent notes.
+- **Today:** a dated to-do list becomes a board, with numbered priorities, the
+  reasons behind them, and what can wait.
+- **Handwritten notebooks:** an e-ink tablet can send the notebooks of its own
+  note app, exported as PDF, to be read on every device.
 - **Your data:** plain `.md` files in a private repository. They are
   readable on github.com, every change is a commit, and you can leave
   easynote at any time.
@@ -76,6 +80,42 @@ the same commands again to update.
 > easynote and install the new APK. Your notes are safe on GitHub; only the
 > settings need re-entering.
 
+## The Today board
+
+![The Today board on the desktop](docs/screenshots/desktop-today-light.png)
+
+If the repository has a note `today.md` with a date in its first lines, the app
+opens on it as a board. Tap a line to tick it; **Edit** opens the note itself.
+
+```markdown
+# Today
+- Friday 1 May 2026, list for Monday 4 May
+- [ ] Answer the letter from the library
+  - The books are ready; only the date is missing
+## Later
+- [ ] ★ Choose the photos for the album
+## Waiting
+- Parcel from the bookshop
+```
+
+Write it by hand, or let a script or a scheduled assistant commit a new one to
+the repository each night. A list that was not renewed says when it was made.
+Without such a note, nothing changes.
+
+## Handwritten notebooks
+
+For an Android tablet whose own note app can export notebooks as PDF to a
+folder: in **Settings**, switch on **Send notebooks**, allow access to files, and
+give the folder. New and changed PDFs then go to the branch `onyx` of the same
+repository when easynote opens, and about every hour in the background. Every
+device lists them under **Notebooks** and downloads one when you open it.
+
+- Only the latest version is kept, so the repository stays small.
+- Nothing is ever deleted, neither on the tablet nor on GitHub.
+- A PDF above 40 MB is not sent, and Settings says which one.
+- A notebook named after a day, such as `28_4_26` (day, month, year), is sorted
+  by that day, and the last one opens from the Today board.
+
 ## How it works
 
 The repository *is* the note tree. A folder is a directory, at any depth,
@@ -104,7 +144,7 @@ and a note is a Markdown file:
 - **Offline is fine.** Changes wait on disk and go out at the next sync.
 
 **Privacy.** The token stays in the system keyring: GNOME Keyring on Linux,
-the Keystore on Android. Notes are **not encrypted**. GitHub, and anyone
+the Keystore on Android. Notes and notebooks are **not encrypted**. GitHub, and anyone
 with access to the repository, can read them, so keep passwords out.
 
 ## Keys
@@ -131,6 +171,7 @@ On the phone, the bar above the keyboard has the same actions.
 | notes (a copy of the repository) | `~/.local/share/io.easynote.app/notes/`, or the folder set in Settings | app storage |
 | settings | `~/.local/share/io.easynote.app/settings.json` | app storage |
 | sync state | `~/.local/share/io.easynote.app/sync_state.json` | app storage |
+| notebooks opened here | `~/.local/share/io.easynote.app/notebooks/` | app storage |
 | token | GNOME Keyring | Android Keystore |
 
 </details>
@@ -152,7 +193,8 @@ scripts/install-linux.sh      # install the local Linux build
   `EASYNOTE_TEST_BRANCH` for a throwaway branch. It only touches
   `easynote-live-test/` and cleans up.
 - **Screenshots.** `flutter test tool/screens --update-goldens` renders the
-  main screens to `tool/screens/out/`.
+  main screens to `tool/screens/out/`. With `EASYNOTE_SAMPLE_PDF=<file>`, one
+  notebook shows its first page.
 - **Icons.** `python3 tool/make_icons.py` regenerates every icon from the
   SVG masters in `assets/icon/`. It needs Inkscape.
 - **Linux renderer.** Linux uses the Skia renderer, because Impeller's
@@ -167,9 +209,10 @@ scripts/install-linux.sh      # install the local Linux build
 | `lib/format/` | note parser and serialiser, file-name slugs |
 | `lib/store/` | the local copy: atomic writes, folders, moves, recent notes |
 | `lib/sync/` | the sync engine and its GitHub client (Git Data API) |
+| `lib/onyx/` | handwritten notebooks: upload, list, download |
 | `lib/app/` | settings, token storage, app state |
-| `lib/ui/` | theme, folder tree, card grid, editor, settings |
-| `android/app/src/main/kotlin/` | the home-screen widget (Jetpack Glance) |
+| `lib/ui/` | theme, folder tree, card grid, Today board, notebooks, editor, settings |
+| `android/app/src/main/kotlin/` | the home-screen widget (Jetpack Glance), access to files |
 
 </details>
 

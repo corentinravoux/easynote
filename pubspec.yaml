@@ -37,6 +37,8 @@ dependencies:
   path_provider: ^2.1.6
   flutter_secure_storage: ^11.2.0
   home_widget: ^0.10.0
+  pdfrx: 2.13.1
+  workmanager: ^0.10.11
 
 dev_dependencies:
   flutter_test:

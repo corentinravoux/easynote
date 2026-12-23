@@ -102,6 +102,13 @@ class LocalStore {
         return true;
       });
 
+  /// Write [content] only if the note still reads [expected]; false otherwise.
+  Future<bool> replaceNote(String path, String expected, String content) => _lock.run(() async {
+        if (await readNote(path) != expected) return false;
+        await _write(path, utf8.encode(content));
+        return true;
+      });
+
   Future<void> writeNote(String path, String content) =>
       writeBytes(path, utf8.encode(content));
 

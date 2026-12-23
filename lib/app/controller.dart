@@ -16,6 +16,11 @@ const recentFolder = '@recent';
 /// Virtual folder showing [todayPath] as a board.
 const todayFolder = '@today';
 
+/// Virtual folder listing the handwritten notebooks.
+const onyxFolder = '@onyx';
+
+bool isVirtual(String folder) => folder == recentFolder || folder == todayFolder || folder == onyxFolder;
+
 /// The dated to-do list, an ordinary note at the top level.
 const todayPath = 'today.md';
 
@@ -91,6 +96,9 @@ class AppController extends ChangeNotifier {
   /// desktop window closes.
   Future<void> Function()? flushEditor;
 
+  /// Called after each sync that reached the remote.
+  void Function()? onSynced;
+
   String _folder = '';
   String _query = '';
   SyncStatus status = const SyncStatus(SyncPhase.idle);
@@ -159,7 +167,7 @@ class AppController extends ChangeNotifier {
     }
     _folders = await store.folders();
     if (_folder == todayFolder ? _today == null
-        : _folder != recentFolder && _folder.isNotEmpty && !_folders.contains(_folder)) {
+        : !isVirtual(_folder) && _folder.isNotEmpty && !_folders.contains(_folder)) {
       _folder = '';
     }
     notifyListeners();
@@ -182,17 +190,23 @@ class AppController extends ChangeNotifier {
   }
 
   Future<bool> _tick(int index, NoteLine line) async {
-    final text = await store.readNote(todayPath);
-    if (text == null) return false;
-    final note = parseNote(text);
-    final at = index < note.lines.length && note.lines[index] == line ? index : note.lines.indexOf(line);
-    if (at < 0) {
-      await reload();
-      return false;
+    while (true) {
+      final text = await store.readNote(todayPath);
+      if (text == null) return false;
+      final note = parseNote(text);
+      final at = index < note.lines.length && note.lines[index] == line ? index : note.lines.indexOf(line);
+      if (at < 0) {
+        await reload();
+        return false;
+      }
+      note.lines[at] = line.copyWith(kind: line.kind == ItemKind.done ? ItemKind.todo : ItemKind.done);
+      // False when a sync has just brought another list: look again.
+      if (await store.replaceNote(todayPath, text, serializeNote(note))) {
+        _index(todayPath, note);
+        notifyListeners();
+        return true;
+      }
     }
-    note.lines[at] = line.copyWith(kind: line.kind == ItemKind.done ? ItemKind.todo : ItemKind.done);
-    await saveNote(todayPath, note, push: false, basedOn: text);
-    return true;
   }
 
   Future<Note?> load(String path) async {
@@ -262,6 +276,7 @@ class AppController extends ChangeNotifier {
               : '${r.conflicts.length} conflict${r.conflicts.length > 1 ? 's' : ''}: both versions kept');
     }
     notifyListeners();
+    if (!r.offline && !r.authError) onSynced?.call();
     return r;
   }
 
@@ -281,8 +296,14 @@ class AppController extends ChangeNotifier {
       notice = 'This note changed on another device. Your version is saved as a copy next to it.';
     }
     if (target != path || onDisk != text) {
-      await store.writeNote(target, text);
+      if (target != path || onDisk == null) {
+        await store.writeNote(target, text);
+      } else if (!await store.replaceNote(path, onDisk, text)) {
+        // Changed on disk since it was read, a moment ago.
+        return saveNote(path, note, push: push, basedOn: basedOn ?? onDisk);
+      }
       _index(target, note);
+      if (_folder == todayFolder && _today == null) _folder = '';
     }
     store.touch(target);
     await store.saveState();
@@ -303,7 +324,7 @@ class AppController extends ChangeNotifier {
     final seed = note.title.trim().isNotEmpty
         ? note.title
         : note.lines.firstWhere((l) => l.text.trim().isNotEmpty).text;
-    final path = uniquePath(folder == recentFolder || folder == todayFolder ? '' : folder, seed, _notes.keys.toSet());
+    final path = uniquePath(isVirtual(folder) ? '' : folder, seed, _notes.keys.toSet());
     return saveNote(path, note, push: push);
   }
 

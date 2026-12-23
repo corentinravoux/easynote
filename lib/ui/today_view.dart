@@ -10,10 +10,14 @@ class TodayView extends StatelessWidget {
   final AppController controller;
   final VoidCallback onEdit;
 
+  /// Opens the last dated notebook, when there is one.
+  final VoidCallback? onNotebook;
+  final DateTime? notebookDate;
+
   /// Set in tests and screenshots.
   final DateTime? now;
 
-  const TodayView({super.key, required this.controller, required this.onEdit, this.now});
+  const TodayView({super.key, required this.controller, required this.onEdit, this.onNotebook, this.notebookDate, this.now});
 
   @override
   Widget build(BuildContext context) {
@@ -87,6 +91,21 @@ class TodayView extends StatelessWidget {
         ]),
       ),
       const SizedBox(width: 12),
+      if (onNotebook != null)
+        if (compact)
+          IconButton(
+              tooltip: 'Notebook of ${dayMonth(notebookDate!)}',
+              onPressed: onNotebook,
+              icon: Icon(Icons.auto_stories_outlined, color: p.ink))
+        else
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: OutlinedButton.icon(
+              onPressed: onNotebook,
+              icon: const Icon(Icons.auto_stories_outlined, size: 17),
+              label: Text('Notebook of ${dayMonth(notebookDate!)}'),
+            ),
+          ),
       if (compact)
         IconButton(tooltip: 'Edit', onPressed: onEdit, icon: Icon(Icons.edit_outlined, color: p.ink))
       else

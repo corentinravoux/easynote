@@ -1,0 +1,117 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import '../sync/remote_repo.dart';
+import 'onyx_branch.dart';
+
+/// `28_4_26.pdf`: a notebook named after the day it was written.
+final _dated = RegExp(r'^(\d{1,2})_(\d{1,2})_(\d{4}|\d{2})\.pdf$', caseSensitive: false);
+
+DateTime? dateInName(String path) {
+  final m = _dated.firstMatch(path.split('/').last);
+  if (m == null) return null;
+  final day = int.parse(m[1]!), month = int.parse(m[2]!);
+  final year = int.parse(m[3]!) + (m[3]!.length == 2 ? 2000 : 0);
+  final d = DateTime(year, month, day);
+  return d.day == day && d.month == month ? d : null;
+}
+
+/// The notebooks as seen from any device: the list, and the PDFs already
+/// opened here, which stay readable offline.
+class OnyxLibrary extends ChangeNotifier {
+  final Directory dir;
+  OnyxBranch? Function() branch;
+
+  OnyxLibrary(this.dir, this.branch);
+
+  List<OnyxEntry> _entries = [];
+  String? _head;
+  Set<String> _here = {};
+
+  /// Latest first.
+  List<OnyxEntry> get entries => _entries;
+
+  /// The notebook with the latest date in its name.
+  OnyxEntry? get latestDated {
+    OnyxEntry? best;
+    for (final e in _entries) {
+      final d = dateInName(e.path);
+      if (d != null && (best == null || d.isAfter(dateInName(best.path)!))) best = e;
+    }
+    return best;
+  }
+
+  File get _list => File('${dir.path}/list.json');
+  File _file(OnyxEntry e) => File('${dir.path}/${e.sha}.pdf');
+
+  /// The PDF of [e] if it is on this device.
+  File? local(OnyxEntry e) => _here.contains(e.sha) ? _file(e) : null;
+
+  /// The list of the last time, for a start without connection.
+  Future<void> load() async {
+    await dir.create(recursive: true);
+    try {
+      final j = jsonDecode(await _list.readAsString()) as Map<String, dynamic>;
+      _set(j['head'] as String?, [
+        for (final e in (j['files'] as Map<String, dynamic>).entries)
+          OnyxEntry.fromJson(e.key, e.value as Map<String, dynamic>),
+      ]);
+    } on FileSystemException {
+      // First start.
+    } on FormatException {
+      // Read again from GitHub.
+    }
+    _here = {
+      await for (final f in dir.list())
+        if (f.path.endsWith('.pdf')) f.uri.pathSegments.last.replaceAll('.pdf', ''),
+    };
+    notifyListeners();
+  }
+
+  void _set(String? head, List<OnyxEntry> entries) {
+    _head = head;
+    _entries = entries..sort((a, b) => (dateInName(b.path) ?? b.modified).compareTo(dateInName(a.path) ?? a.modified));
+  }
+
+  /// Read the list again if the branch moved. Failures are silent: the sync
+  /// badge already tells about the connection.
+  Future<void> refresh() async {
+    final b = branch();
+    if (b == null) return;
+    try {
+      final head = await b.head();
+      if (head == _head) return;
+      // Null when the branch was deleted, to remove the notebooks everywhere.
+      final entries = head == null ? <OnyxEntry>[] : await b.list(head);
+      _set(head, entries);
+      await _list.writeAsString(jsonEncode({'head': head, 'files': {for (final e in entries) e.path: e.toJson()}}));
+      // PDFs replaced by a newer version.
+      final current = {for (final e in entries) e.sha};
+      for (final old in _here.difference(current)) {
+        await File('${dir.path}/$old.pdf').delete();
+      }
+      _here = _here.intersection(current);
+      notifyListeners();
+    } on RemoteException {
+      return;
+    } on AuthException {
+      return;
+    }
+  }
+
+  /// The PDF of [e], downloaded the first time.
+  Future<File> open(OnyxEntry e) async {
+    final f = _file(e);
+    if (local(e) != null) return f;
+    final b = branch();
+    if (b == null) throw const RemoteException('offline', offline: true);
+    final tmp = File('${f.path}.part');
+    await tmp.writeAsBytes(await b.fetch(e.sha));
+    await tmp.rename(f.path);
+    _here.add(e.sha);
+    notifyListeners();
+    return f;
+  }
+}

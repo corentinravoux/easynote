@@ -4,10 +4,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:easynote/app/controller.dart';
+import 'package:easynote/onyx/onyx_branch.dart';
+import 'package:easynote/onyx/onyx_library.dart';
 import 'package:easynote/store/local_store.dart';
 import 'package:easynote/sync/fake_remote.dart';
 import 'package:easynote/ui/editor/editor_page.dart';
 import 'package:easynote/ui/home_page.dart';
+import 'package:easynote/ui/onyx_page.dart';
 import 'package:easynote/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -67,8 +70,12 @@ Future<void> loadFonts() async {
 void main() {
   late AppController c;
   late Directory tmp;
+  late OnyxLibrary notebooks;
 
   setUpAll(() async {
+    // The PDF reader asks for a temporary folder.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/path_provider'), (_) async => Directory.systemTemp.path);
     await loadFonts();
   });
 
@@ -81,6 +88,18 @@ void main() {
     final store = await LocalStore.open(Directory('${tmp.path}/n'), File('${tmp.path}/s.json'));
     c = AppController(store: store, remoteFactory: () => remote, device: 'laptop');
     await c.sync();
+    // A real PDF shows how covers of downloaded notebooks look.
+    final pdf = Platform.environment['EASYNOTE_SAMPLE_PDF'];
+    final branch = FakeOnyxBranch();
+    for (final (i, name) in ['28_4_26', 'Ideas', 'Teaching/Statistics', 'Voids', '02_3_26', 'Meetings'].indexed) {
+      await branch.put({
+        '$name.pdf': i == 0 && pdf != null ? File(pdf).readAsBytesSync() : List.filled(3000000 * (i + 1), i),
+      }, now: DateTime(2026, 4, 25 - 4 * i));
+    }
+    notebooks = OnyxLibrary(Directory('${tmp.path}/notebooks'), () => branch);
+    await notebooks.load();
+    await notebooks.refresh();
+    if (pdf != null) await notebooks.open(notebooks.latestDated!);
   }
 
   Future<void> settle(WidgetTester t) async {
@@ -155,8 +174,29 @@ void main() {
     testWidgets(name, (t) async {
       await shot(t, name, size, p, b, () {
         c.folder = todayFolder;
-        return HomePage(controller: c, onSettings: () {}, now: DateTime(2026, 5, 4));
+        return HomePage(controller: c, notebooks: notebooks, onSettings: () {}, now: DateTime(2026, 5, 4));
       }, withToday: true);
     });
   }
+
+  for (final (name, size, p, b) in [
+    ('desktop-notebooks-light', desk, Palette.light, Brightness.light),
+    ('phone-notebooks-dark', phone, Palette.dark, Brightness.dark),
+    ('tablet-notebooks-eink', const Size(702, 936), Palette.eink, Brightness.light),
+  ]) {
+    testWidgets(name, (t) async {
+      await shot(t, name, size, p, b, () {
+        c.folder = onyxFolder;
+        return HomePage(controller: c, notebooks: notebooks, onSettings: () {});
+      }, withToday: true);
+    });
+  }
+
+  testWidgets('desktop notebook', (t) async {
+    await shot(t, 'desktop-notebook-light', desk, Palette.light, Brightness.light,
+        () => NotebookPage(library: notebooks, entry: notebooks.latestDated!));
+    // Let the reader's timers end.
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 10));
+  }, skip: Platform.environment['EASYNOTE_SAMPLE_PDF'] == null);
 }

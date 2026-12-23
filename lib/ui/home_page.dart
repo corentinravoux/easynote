@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/controller.dart';
+import '../onyx/onyx_branch.dart';
+import '../onyx/onyx_library.dart';
 import '../store/paths.dart';
 import 'dialogs.dart';
 import 'editor/editor_page.dart';
 import 'folder_tree.dart';
 import 'note_grid.dart';
+import 'onyx_page.dart';
 import 'sync_badge.dart';
 import 'theme.dart';
 import 'today_view.dart';
@@ -17,10 +20,13 @@ class HomePage extends StatefulWidget {
   final AppController controller;
   final VoidCallback onSettings;
 
+  /// The handwritten notebooks, if any.
+  final OnyxLibrary? notebooks;
+
   /// Today's date, set in tests and screenshots.
   final DateTime? now;
 
-  const HomePage({super.key, required this.controller, required this.onSettings, this.now});
+  const HomePage({super.key, required this.controller, required this.onSettings, this.notebooks, this.now});
 
   @override
   State<HomePage> createState() => HomePageState();
@@ -38,7 +44,7 @@ class HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  String get _targetFolder => c.folder == recentFolder || c.folder == todayFolder ? '' : c.folder;
+  String get _targetFolder => isVirtual(c.folder) ? '' : c.folder;
 
   Future<void> openNote(String? path, {String? folder}) async {
     await Navigator.of(context).push(MaterialPageRoute(
@@ -129,7 +135,7 @@ class HomePageState extends State<HomePage> {
       child: Focus(
         autofocus: true,
         child: ListenableBuilder(
-          listenable: c,
+          listenable: Listenable.merge([c, widget.notebooks]),
           builder: (context, _) => LayoutBuilder(
             builder: (context, box) => box.maxWidth >= 700 ? _wide(context) : _narrow(context),
           ),
@@ -177,6 +183,7 @@ class HomePageState extends State<HomePage> {
             onSelect: _select,
             onFolderMenu: (f) => _folderMenu(f, null),
             onNewFolder: _newFolder,
+            notebooks: _notebooks.length,
             footer: Padding(
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
               child: Row(children: [
@@ -271,12 +278,38 @@ class HomePageState extends State<HomePage> {
 
   bool get _searching => c.query.trim().isNotEmpty;
 
-  /// On narrow screens, Today and Notes are two tabs; there is no tree.
-  bool get _tabs => c.today != null && !_searching && (c.folder == todayFolder || c.folder.isEmpty);
+  List<OnyxEntry> get _notebooks => widget.notebooks?.entries ?? const [];
+
+  /// On narrow screens there is no tree: Today, Notes and Notebooks are tabs.
+  bool get _tabs =>
+      !_searching &&
+      (c.today != null || _notebooks.isNotEmpty) &&
+      (c.folder == todayFolder || c.folder == onyxFolder || c.folder.isEmpty);
 
   List<Widget> _content(BuildContext context, {required double pad}) {
     if (c.folder == todayFolder && !_searching) {
-      return [Expanded(child: TodayView(controller: c, now: widget.now, onEdit: () => openNote(todayPath)))];
+      final last = widget.notebooks?.latestDated;
+      return [
+        Expanded(
+          child: TodayView(
+            controller: c,
+            now: widget.now,
+            onEdit: () => openNote(todayPath),
+            notebookDate: last == null ? null : dateInName(last.path),
+            onNotebook: last == null ? null : () => openNotebook(context, widget.notebooks!, last),
+          ),
+        ),
+      ];
+    }
+    if (c.folder == onyxFolder && !_searching) {
+      return [
+        if (!_tabs || pad >= 24) _heading(context.palette, pad: pad),
+        Expanded(
+          child: _notebooks.isEmpty
+              ? Center(child: Text('No notebooks yet.', style: noteText(context.palette, color: context.palette.muted)))
+              : OnyxView(library: widget.notebooks!, pad: pad),
+        ),
+      ];
     }
     return [
       // The Notes tab already says where we are.
@@ -314,7 +347,11 @@ class HomePageState extends State<HomePage> {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-      child: Row(children: [tab('Today', todayFolder), tab('Notes', '')]),
+      child: Row(children: [
+        if (c.today != null) tab('Today', todayFolder),
+        tab('Notes', ''),
+        if (_notebooks.isNotEmpty) tab('Notebooks', onyxFolder),
+      ]),
     );
   }
 
@@ -330,6 +367,9 @@ class HomePageState extends State<HomePage> {
     } else if (c.folder == recentFolder) {
       title = 'Recent';
       sub = 'Opened on this device';
+    } else if (c.folder == onyxFolder) {
+      title = 'Notebooks';
+      sub = 'Handwritten on the tablet';
     } else if (c.folder.isEmpty) {
       title = 'Notes';
     } else {

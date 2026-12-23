@@ -16,6 +16,10 @@ class Settings {
   /// the app's data directory.
   String? notesDir;
 
+  /// Android only: the folder where the tablet's own note app exports its
+  /// notebooks as PDF. Null means that they are not sent.
+  String? onyxDir;
+
   Settings({
     this.owner = '',
     this.repo = '',
@@ -23,6 +27,7 @@ class Settings {
     this.device = '',
     this.eink = false,
     this.notesDir,
+    this.onyxDir,
   });
 
   bool get configured => owner.isNotEmpty && repo.isNotEmpty;
@@ -34,6 +39,7 @@ class Settings {
         'device': device,
         'eink': eink,
         'notesDir': notesDir,
+        'onyxDir': onyxDir,
       };
 
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
@@ -43,6 +49,7 @@ class Settings {
         device: j['device'] as String? ?? '',
         eink: j['eink'] as bool? ?? false,
         notesDir: j['notesDir'] as String?,
+        onyxDir: j['onyxDir'] as String?,
       );
 
   static Future<Settings> load(File f) async {

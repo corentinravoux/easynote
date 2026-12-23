@@ -34,10 +34,12 @@ class GithubRemote implements RemoteRepo {
         'Content-Type': 'application/json',
       };
 
-  Future<dynamic> _send(String method, String path,
+  /// One API call; the decoded JSON answer. Also used for other branches.
+  /// A [body] that is a String is JSON already.
+  Future<dynamic> send(String method, String path,
       {Object? body, bool isRefUpdate = false}) async {
     final req = http.Request(method, _uri(path))..headers.addAll(_headers);
-    if (body != null) req.body = jsonEncode(body);
+    if (body != null) req.body = body is String ? body : jsonEncode(body);
     final http.Response res;
     try {
       res = await http.Response.fromStream(
@@ -74,18 +76,18 @@ class GithubRemote implements RemoteRepo {
           'repository is empty: add a README on github.com first');
     }
     if (s == 404) {
-      throw RemoteException('not found: check owner, repo and branch ($path)');
+      throw RemoteException('not found: check owner, repo and branch ($path)', status: s);
     }
     throw RemoteException('GitHub answered HTTP $s on $method $path');
   }
 
   @override
   Future<String> headSha() async =>
-      (await _send('GET', '/git/ref/heads/$branch'))['object']['sha'] as String;
+      (await send('GET', '/git/ref/heads/$branch'))['object']['sha'] as String;
 
   @override
   Future<Map<String, String>> tree(String commitSha) async {
-    final j = await _send('GET', '/git/trees/$commitSha?recursive=1');
+    final j = await send('GET', '/git/trees/$commitSha?recursive=1');
     if (j['truncated'] == true) {
       throw const RemoteException('repository tree too large to list');
     }
@@ -97,7 +99,7 @@ class GithubRemote implements RemoteRepo {
 
   @override
   Future<List<int>> blob(String sha) async {
-    final j = await _send('GET', '/git/blobs/$sha');
+    final j = await send('GET', '/git/blobs/$sha');
     final content = (j['content'] as String).replaceAll(RegExp(r'\s'), '');
     return base64.decode(content);
   }
@@ -109,13 +111,13 @@ class GithubRemote implements RemoteRepo {
     required String message,
   }) async {
     final parentTree =
-        (await _send('GET', '/git/commits/$parent'))['tree']['sha'] as String;
+        (await send('GET', '/git/commits/$parent'))['tree']['sha'] as String;
     final entries = <Map<String, dynamic>>[];
     for (final e in changes.entries) {
       String? sha;
       final bytes = e.value;
       if (bytes != null) {
-        final j = await _send('POST', '/git/blobs',
+        final j = await send('POST', '/git/blobs',
             body: {'content': base64.encode(bytes), 'encoding': 'base64'});
         sha = j['sha'] as String;
         assert(sha == gitBlobSha(bytes));
@@ -123,15 +125,15 @@ class GithubRemote implements RemoteRepo {
       entries.add(
           {'path': e.key, 'mode': '100644', 'type': 'blob', 'sha': sha});
     }
-    final tree = await _send('POST', '/git/trees',
+    final tree = await send('POST', '/git/trees',
         body: {'base_tree': parentTree, 'tree': entries});
-    final commit = await _send('POST', '/git/commits', body: {
+    final commit = await send('POST', '/git/commits', body: {
       'message': message,
       'tree': tree['sha'],
       'parents': [parent],
     });
     final sha = commit['sha'] as String;
-    await _send('PATCH', '/git/refs/heads/$branch',
+    await send('PATCH', '/git/refs/heads/$branch',
         body: {'sha': sha, 'force': false}, isRefUpdate: true);
     return sha;
   }
