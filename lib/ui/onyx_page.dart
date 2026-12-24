@@ -225,6 +225,9 @@ class _NotebookPageState extends State<NotebookPage> {
                   params: PdfViewerParams(
                     backgroundColor: p.desk,
                     pageDropShadow: null,
+                    // The default, 0.2, is 11 pixels per notch of the wheel on Linux.
+                    scrollByMouseWheel: 2,
+                    interactionDelegateProvider: const PdfViewerScrollInteractionDelegateProviderPhysics(),
                     onViewerReady: (doc, _) => setState(() => _pages = doc.pages.length),
                     onPageChanged: (n) => setState(() => _page = n),
                   ),
