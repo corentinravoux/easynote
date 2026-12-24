@@ -21,7 +21,6 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
-import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -37,12 +36,13 @@ import org.json.JSONArray
 
 private data class RecentNote(val path: String, val title: String, val preview: String)
 
-// Same palette as the app: a white index card, navy ink, a crimson rule.
-private val card = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF1B2336))
-private val ink = ColorProvider(day = Color(0xFF1F2A44), night = Color(0xFFE4E9F2))
-private val muted = ColorProvider(day = Color(0xFF5E6A82), night = Color(0xFF97A3BA))
-private val accent = ColorProvider(day = Color(0xFFC8344F), night = Color(0xFFF06B84))
-private val rule = ColorProvider(day = Color(0xFFE5ECF6), night = Color(0xFF222D44))
+// Same palette as the app: a violet band over a white card.
+private val card = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF212342))
+private val ink = ColorProvider(day = Color(0xFF1B1C3A), night = Color(0xFFECEDF8))
+private val muted = ColorProvider(day = Color(0xFF565A7C), night = Color(0xFFABAED0))
+private val band = ColorProvider(day = Color(0xFF25285A), night = Color(0xFF383C68))
+private val onBand = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFFFFFFFF))
+private val rule = ColorProvider(day = Color(0xFFE3E5F0), night = Color(0xFF30335A))
 
 /// Recent notes of this device. Shows the snapshot the app last saved; it
 /// never syncs by itself. Tapping a note opens it, "+" starts a new one.
@@ -67,37 +67,34 @@ class RecentNotesWidget : GlanceAppWidget() {
     private fun Content(context: Context, state: HomeWidgetGlanceState) {
         val notes = parse(state.preferences.getString("recent", null) ?: "[]")
         Column(
-            modifier = GlanceModifier.fillMaxSize().background(card).cornerRadius(12.dp)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = GlanceModifier.fillMaxSize().background(card).cornerRadius(16.dp),
         ) {
             Row(
-                modifier = GlanceModifier.fillMaxWidth(),
+                modifier = GlanceModifier.fillMaxWidth().background(band).padding(start = 14.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     "easynote",
                     modifier = GlanceModifier.defaultWeight()
                         .clickable(actionStartActivity<MainActivity>(context)),
-                    style = TextStyle(color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = onBand, fontSize = 17.sp, fontWeight = FontWeight.Bold),
                 )
                 Box(
-                    modifier = GlanceModifier.size(40.dp)
+                    modifier = GlanceModifier.size(48.dp)
                         .clickable(actionStartActivity<MainActivity>(context, Uri.parse("easynote://new"))),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("+", style = TextStyle(color = ink, fontSize = 24.sp))
+                    Text("+", style = TextStyle(color = onBand, fontSize = 26.sp))
                 }
             }
-            Spacer(GlanceModifier.height(4.dp))
-            Box(GlanceModifier.fillMaxWidth().height(2.dp).background(accent)) {}
             if (notes.isEmpty()) {
                 Text(
                     "Notes you open in easynote appear here.",
-                    modifier = GlanceModifier.padding(top = 12.dp),
+                    modifier = GlanceModifier.padding(14.dp),
                     style = TextStyle(color = muted, fontSize = 13.sp),
                 )
             } else {
-                LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
+                LazyColumn(modifier = GlanceModifier.fillMaxSize().padding(horizontal = 14.dp)) {
                     items(notes, itemId = { it.path.hashCode().toLong() }) { n ->
                         val open = Uri.parse("easynote://open?path=" + Uri.encode(n.path))
                         Column(

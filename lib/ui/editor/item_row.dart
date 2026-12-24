@@ -88,12 +88,14 @@ class ItemRow extends StatelessWidget {
       decoration: done ? TextDecoration.lineThrough : null,
       decorationColor: p.muted,
     );
+    // On a touch screen the lines stand apart, so that a box can be hit.
+    final apart = context.touch ? 6.0 : 0.0;
     return Padding(
       padding: EdgeInsets.only(left: 24.0 * line.indent),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(
-          width: 30,
-          height: ruleHeight,
+          width: context.touch ? 40 : 30,
+          height: lineHeight + 2 * apart,
           child: switch (line.kind) {
             ItemKind.bullet => Center(
                 child: Container(
@@ -102,9 +104,7 @@ class ItemRow extends StatelessWidget {
                   decoration: BoxDecoration(color: p.ink, shape: BoxShape.circle),
                 ),
               ),
-            ItemKind.todo || ItemKind.done => Center(
-                child: InkBox(checked: done, onChanged: onChecked),
-              ),
+            ItemKind.todo || ItemKind.done => InkBox(checked: done, onChanged: onChecked),
             ItemKind.plain => null,
           },
         ),
@@ -122,7 +122,7 @@ class ItemRow extends StatelessWidget {
               textCapitalization: TextCapitalization.sentences,
               onEditingComplete: keys.onEnter,
               onChanged: onChanged,
-              decoration: bareField(),
+              decoration: bareField().copyWith(contentPadding: EdgeInsets.symmetric(vertical: apart)),
             ),
           ),
         ),
@@ -131,7 +131,7 @@ class ItemRow extends StatelessWidget {
   }
 }
 
-/// A square checkbox drawn in ink, sized for the ruled line.
+/// A square checkbox drawn in ink, sized for one line.
 class InkBox extends StatelessWidget {
   final bool checked;
   final ValueChanged<bool> onChanged;
@@ -144,17 +144,19 @@ class InkBox extends StatelessWidget {
       checked: checked,
       button: true,
       child: InkResponse(
-        radius: 16,
+        radius: 20,
         onTap: () => onChanged(!checked),
-        child: Container(
-          width: 17,
-          height: 17,
-          decoration: BoxDecoration(
-            color: checked ? p.ink : Colors.transparent,
-            borderRadius: BorderRadius.circular(2.5),
-            border: Border.all(color: p.ink, width: 1.6),
+        child: Center(
+          child: Container(
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(
+              color: checked ? p.ink : Colors.transparent,
+              borderRadius: BorderRadius.circular(4.5),
+              border: Border.all(color: p.ink, width: 1.6),
+            ),
+            child: checked ? Icon(Icons.check, size: 14, color: p.card) : null,
           ),
-          child: checked ? Icon(Icons.check, size: 13, color: p.card) : null,
         ),
       ),
     );

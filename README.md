@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon/easynote.png" width="96" alt="easynote logo: an index card with a crimson title rule">
+  <img src="assets/icon/easynote.png" width="96" alt="easynote logo: a covered exercise book with a white label">
 </p>
 
 <h1 align="center">easynote</h1>
@@ -25,6 +25,8 @@ There is no server to run.
 
 - **Desktop:** a folder tree, a grid of note cards, and search across all
   notes, with or without accents.
+- **Folders are covered books:** each top folder has its own colour and pattern,
+  the same on every device. On an e-ink screen the pattern alone tells them apart.
 - **Android (phone, e-ink tablet):** the same app, plus a home-screen widget
   listing your recent notes.
 - **Today:** a dated to-do list becomes a board, with numbered priorities, the
@@ -116,8 +118,10 @@ goes through Onyx.
 
 New and changed notebooks go out when easynote opens, and about every hour in the
 background. Every device lists them under **Notebooks**, in the same folders as
-on the tablet, and downloads one when
-you open it.
+on the tablet, and downloads one when you open it. **Download all** brings the
+rest at once, to read them offline.
+
+![Handwritten notebooks on the desktop](docs/screenshots/desktop-notebooks-light.png)
 
 - Only the latest version is kept, and each upload replaces the history, so keep
   nothing but notebooks in that repository.
@@ -208,10 +212,10 @@ scripts/install-linux.sh      # install the local Linux build
   `EASYNOTE_TEST_BRANCH` for a throwaway branch. It only touches
   `easynote-live-test/` and cleans up.
 - **Screenshots.** `flutter test tool/screens --update-goldens` renders the
-  main screens to `tool/screens/out/`. With `EASYNOTE_SAMPLE_PDF=<file>`, one
-  notebook shows its first page.
-- **Icons.** `python3 tool/make_icons.py` regenerates every icon from the
-  SVG masters in `assets/icon/`. It needs Inkscape.
+  main screens to `tool/screens/out/`. With `EASYNOTE_SAMPLE_PDF=<file>,<file>`,
+  the first notebooks show a page.
+- **Icons.** `uv run --no-project --with cairosvg tool/make_icons.py` draws the
+  SVG masters in `assets/icon/` and every icon made from them.
 - **Linux renderer.** Linux uses the Skia renderer, because Impeller's
   OpenGL backend left stale frames after resizing. Set `EASYNOTE_IMPELLER=1`
   to try Impeller.
@@ -227,7 +231,7 @@ scripts/install-linux.sh      # install the local Linux build
 | `lib/onyx/` | handwritten notebooks: reading the tablet's strokes, drawing, upload, list, download |
 | `packages/onyx_notes/` | Android plugin: the list of notebooks of the Onyx Notes app |
 | `lib/app/` | settings, token storage, app state |
-| `lib/ui/` | theme, folder tree, card grid, Today board, notebooks, editor, settings |
+| `lib/ui/` | theme, folder covers, folder tree, card grid, Today board, notebooks, editor, settings |
 | `android/app/src/main/kotlin/` | the home-screen widget (Jetpack Glance), access to files |
 
 </details>

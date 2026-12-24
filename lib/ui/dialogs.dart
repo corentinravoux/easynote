@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../store/paths.dart';
+import 'cover.dart';
 import 'theme.dart';
 
 Future<String?> askText(
@@ -58,6 +59,7 @@ Future<String?> pickFolder(
   BuildContext context, {
   required List<String> folders,
   required String current,
+  required Covers covers,
   String title = 'Move to folder',
   Set<String> exclude = const {},
 }) {
@@ -67,6 +69,7 @@ Future<String?> pickFolder(
     builder: (ctx) {
       final p = ctx.palette;
       return SimpleDialog(
+        clipBehavior: Clip.antiAlias,
         title: Text(title, style: titleText(p, size: 20)),
         children: [
           SizedBox(
@@ -76,10 +79,12 @@ Future<String?> pickFolder(
               for (final f in options)
                 ListTile(
                   dense: true,
+                  titleTextStyle: const TextStyle(fontFamily: sans, fontSize: 15.5),
                   selected: f == current,
-                  selectedColor: p.accent,
+                  selectedColor: p.onMarker,
+                  selectedTileColor: p.flat ? p.highlight : p.marker,
                   contentPadding: EdgeInsets.only(left: 20.0 + 18 * (f.isEmpty ? 0 : f.split('/').length - 1), right: 20),
-                  leading: Icon(f.isEmpty ? Icons.inbox_outlined : Icons.folder_outlined, size: 20),
+                  leading: f.isEmpty ? const Icon(Icons.inbox_outlined, size: 20) : CoverSwatch(covers[f]),
                   title: Text(f.isEmpty ? 'Notes (top level)' : basenameOf(f)),
                   onTap: () => Navigator.pop(ctx, f),
                 ),

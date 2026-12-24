@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/controller.dart';
 import '../store/paths.dart';
+import 'cover.dart';
 import 'theme.dart';
 
 /// Desktop sidebar: Today, Recent, the top level, and the folder tree.
@@ -14,6 +15,7 @@ class FolderTree extends StatefulWidget {
 
   /// Number of handwritten notebooks; no entry when zero.
   final int notebooks;
+  final Covers covers;
 
   const FolderTree({
     super.key,
@@ -23,6 +25,7 @@ class FolderTree extends StatefulWidget {
     required this.onNewFolder,
     required this.footer,
     this.notebooks = 0,
+    required this.covers,
   });
 
   @override
@@ -50,7 +53,7 @@ class _FolderTreeState extends State<FolderTree> {
         final open = !_collapsed.contains(f);
         rows.add(_TreeRow(
           label: basenameOf(f),
-          icon: Icons.folder_outlined,
+          leading: CoverSwatch(widget.covers[f], onRail: selected != f),
           depth: depth,
           selected: selected == f,
           expanded: hasKids ? open : null,
@@ -66,20 +69,20 @@ class _FolderTreeState extends State<FolderTree> {
     addChildren('', 0);
 
     return Container(
-      color: p.desk,
+      color: p.rail,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+          padding: const EdgeInsets.fromLTRB(12, 16, 20, 12),
           child: Row(children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
-              child: Image.asset('assets/icon/easynote.png', width: 28, height: 28,
+              child: Image.asset('assets/icon/easynote.png', width: 44, height: 44,
                   filterQuality: FilterQuality.medium),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 4),
             Flexible(
               child: Text('easynote',
-                  style: titleText(p, size: 22), overflow: TextOverflow.ellipsis),
+                  style: titleText(p, size: 23, color: p.onRail), overflow: TextOverflow.ellipsis),
             ),
           ]),
         ),
@@ -117,13 +120,13 @@ class _FolderTreeState extends State<FolderTree> {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 8, 4),
           child: Row(children: [
-            Text('Folders', style: TextStyle(fontSize: 13, color: p.muted, fontWeight: FontWeight.w700)),
+            Text('Folders', style: TextStyle(fontSize: 13, color: p.railMuted, fontWeight: FontWeight.w700)),
             const Spacer(),
             IconButton(
               tooltip: 'New folder',
               visualDensity: VisualDensity.compact,
               iconSize: 18,
-              color: p.muted,
+              color: p.railMuted,
               onPressed: widget.onNewFolder,
               icon: const Icon(Icons.create_new_folder_outlined),
             ),
@@ -133,11 +136,11 @@ class _FolderTreeState extends State<FolderTree> {
           child: rows.isEmpty
               ? Padding(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                  child: Text('No folders yet.', style: TextStyle(fontSize: 13, color: p.muted)),
+                  child: Text('No folders yet.', style: TextStyle(fontSize: 13, color: p.railMuted)),
                 )
               : ListView(padding: const EdgeInsets.only(bottom: 12), children: rows),
         ),
-        Divider(color: p.border),
+        Divider(color: p.railMuted.withValues(alpha: p.flat ? 1 : 0.25)),
         widget.footer,
       ]),
     );
@@ -146,7 +149,10 @@ class _FolderTreeState extends State<FolderTree> {
 
 class _TreeRow extends StatelessWidget {
   final String label;
-  final IconData icon;
+  final IconData? icon;
+
+  /// Instead of [icon].
+  final Widget? leading;
   final int depth;
   final bool selected;
   final bool? expanded;
@@ -157,7 +163,8 @@ class _TreeRow extends StatelessWidget {
 
   const _TreeRow({
     required this.label,
-    required this.icon,
+    this.icon,
+    this.leading,
     required this.depth,
     required this.selected,
     required this.onTap,
@@ -170,46 +177,50 @@ class _TreeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final on = selected ? p.onMarker : p.onRail;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 1),
       child: Material(
-        color: selected ? p.highlight : Colors.transparent,
-        borderRadius: BorderRadius.circular(3),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(3),
+        color: selected ? p.marker : Colors.transparent,
+        borderRadius: BorderRadius.circular(corner),
+        child: RingInkWell(
+          radius: BorderRadius.circular(corner),
+          ring: selected ? p.onRail : p.marker,
+          hoverColor: p.onRail.withValues(alpha: 0.09),
           onTap: onTap,
-          onSecondaryTap: onMenu,
-          onLongPress: onMenu,
+          onMenu: onMenu,
           child: Container(
-            height: 34,
-            decoration: BoxDecoration(
-              border: Border(left: BorderSide(color: selected ? p.accent : Colors.transparent, width: 3)),
-            ),
-            padding: EdgeInsets.only(left: 6.0 + 16 * depth, right: 8),
+            height: context.touch ? 48 : 36,
+            padding: EdgeInsets.only(left: 4.0 + 16 * depth, right: 10),
             child: Row(children: [
               SizedBox(
-                width: 22,
+                width: context.touch ? 40 : 24,
                 child: expanded == null
                     ? null
                     : InkResponse(
-                        radius: 14,
+                        radius: 16,
                         onTap: onToggle,
-                        child: Icon(expanded! ? Icons.expand_more : Icons.chevron_right, size: 18, color: p.muted),
+                        child: Center(
+                          child: Icon(expanded! ? Icons.expand_more : Icons.chevron_right,
+                              size: 19, color: selected ? on : p.railMuted),
+                        ),
                       ),
               ),
-              Icon(icon, size: 18, color: selected ? p.ink : p.muted),
-              const SizedBox(width: 10),
+              SizedBox(
+                  width: 20,
+                  child: Align(alignment: Alignment.centerLeft, child: leading ?? Icon(icon, size: 19, color: on))),
+              const SizedBox(width: 9),
               Expanded(
                 child: Text(label,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 14.5,
-                      color: p.ink,
+                      fontSize: 15,
+                      color: on,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
                     )),
               ),
               if (count != null && count! > 0)
-                Text('$count', style: TextStyle(fontSize: 12.5, color: p.muted)),
+                Text('$count', style: TextStyle(fontSize: 13, color: selected ? on : p.railMuted)),
             ]),
           ),
         ),

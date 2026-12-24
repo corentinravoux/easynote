@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/controller.dart';
 import '../format/note.dart';
 import '../format/today_list.dart';
+import 'cover.dart';
 import 'theme.dart';
 
 /// The day's board: numbered priorities on one card, the rest beside or below.
@@ -16,8 +17,9 @@ class TodayView extends StatelessWidget {
 
   /// Set in tests and screenshots.
   final DateTime? now;
+  final double pad;
 
-  const TodayView({super.key, required this.controller, required this.onEdit, this.onNotebook, this.notebookDate, this.now});
+  const TodayView({super.key, required this.controller, required this.onEdit, this.onNotebook, this.notebookDate, this.now, this.pad = 24});
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +27,6 @@ class TodayView extends StatelessWidget {
     if (list == null) return const SizedBox.shrink();
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 780;
-      final pad = box.maxWidth < 600 ? 12.0 : 24.0;
       final first = _SectionCard(list.priorities, numbered: true, onTick: _tick);
       final others = [
         for (final s in list.sections)
@@ -36,7 +37,7 @@ class TodayView extends StatelessWidget {
             ),
       ];
       return ListView(
-        padding: EdgeInsets.fromLTRB(pad, 14, pad, 96),
+        padding: EdgeInsets.fromLTRB(pad, 20, pad, 96),
         children: [
           Align(
             alignment: Alignment.centerLeft,
@@ -75,18 +76,18 @@ class TodayView extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(weekdayDayMonth(list.day),
-                style: titleText(p, size: compact ? 28 : 32).copyWith(height: 1.15)),
+                style: titleText(p, size: compact ? 34 : 44, weight: 800).copyWith(height: 1.1)),
           ),
           if (old)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text('Made on ${dayMonth(list.made)}. No newer list yet.',
-                  style: TextStyle(fontSize: 14.5, color: p.accent, fontWeight: FontWeight.w700)),
+                  style: TextStyle(fontSize: 15, color: p.accent, fontWeight: FontWeight.w700)),
             ),
           for (final r in list.remarks)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(r, style: TextStyle(fontSize: 14.5, color: p.muted)),
+              child: Text(r, style: TextStyle(fontSize: 15, color: p.muted)),
             ),
         ]),
       ),
@@ -128,24 +129,25 @@ class _SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final on = Cover.loose.onBand(p);
     var n = 0;
     return Material(
       color: p.card,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(3),
-        side: BorderSide(color: p.border),
+        borderRadius: BorderRadius.circular(corner),
+        side: p.flat ? BorderSide(color: p.border) : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 13, 18, 10),
+        CardBand(
+          cover: Cover.loose,
+          padding: const EdgeInsets.fromLTRB(18, 11, 18, 12),
           child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-            Expanded(child: Text(section.title ?? 'Priorities', style: titleText(p, size: numbered ? 20 : 17))),
+            Expanded(child: Text(section.title ?? 'Priorities', style: titleText(p, size: numbered ? 22 : 18, color: on))),
             if (section.todoCount > 0)
-              Text('${section.doneCount} of ${section.todoCount} done', style: TextStyle(fontSize: 13, color: p.muted)),
+              Text('${section.doneCount} of ${section.todoCount} done', style: TextStyle(fontSize: 14, color: on)),
           ]),
         ),
-        Container(height: 1.5, color: p.accent.withValues(alpha: p.flat ? 1 : 0.75)),
         const SizedBox(height: 4),
         if (section.entries.isEmpty)
           Padding(
@@ -154,14 +156,14 @@ class _SectionCard extends StatelessWidget {
           ),
         for (final (i, e) in section.entries.indexed) ...[
           if (i > 0) Container(height: 1, margin: const EdgeInsets.symmetric(horizontal: 18), color: p.rule),
-          _row(p, e, numbered && e.line.isCheckbox && e.line.indent == 0 ? ++n : null),
+          _row(p, e, numbered && e.line.isCheckbox && e.line.indent == 0 ? ++n : null, touch: context.touch),
         ],
         const SizedBox(height: 4),
       ]),
     );
   }
 
-  Widget _row(Palette p, TodayEntry e, int? number) {
+  Widget _row(Palette p, TodayEntry e, int? number, {required bool touch}) {
     final done = e.line.kind == ItemKind.done;
     final size = numbered ? 17.0 : 15.0;
     var style = noteText(p, size: size).copyWith(height: 1.4);
@@ -175,11 +177,12 @@ class _SectionCard extends StatelessWidget {
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (number != null)
           SizedBox(
-            width: 30,
+            width: 36,
             height: line,
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text('$number', style: titleText(p, size: 21).copyWith(height: 1, color: done ? p.muted : p.accent)),
+              child: Text('$number',
+                  style: titleText(p, size: 28, weight: 800, color: done ? p.muted : p.ink).copyWith(height: 1)),
             ),
           ),
         if (e.line.kind != ItemKind.plain)
@@ -190,11 +193,11 @@ class _SectionCard extends StatelessWidget {
           ),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text.rich(_withStars(p, e.line.text.trim()), style: style),
+            Text.rich(_marked(p, e.line.text.trim(), done), style: style),
             for (final d in e.details)
               Padding(
                 padding: const EdgeInsets.only(top: 3),
-                child: Text.rich(_withStars(p, d), style: TextStyle(fontSize: 14, height: 1.35, color: p.muted)),
+                child: Text.rich(_marked(p, d, done), style: TextStyle(fontSize: 14.5, height: 1.35, color: p.muted)),
               ),
           ]),
         ),
@@ -203,7 +206,15 @@ class _SectionCard extends StatelessWidget {
     if (!e.line.isCheckbox) return row;
     return Semantics(
       checked: done,
-      child: InkWell(onTap: () => onTick(e), child: row),
+      child: RingInkWell(
+        ring: p.ink,
+        radius: BorderRadius.circular(corner),
+        onTap: () => onTick(e),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: touch ? 48 : 0),
+          child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: row),
+        ),
+      ),
     );
   }
 
@@ -211,29 +222,36 @@ class _SectionCard extends StatelessWidget {
         ItemKind.bullet => Container(
             width: 5, height: 5, decoration: BoxDecoration(color: p.ink, shape: BoxShape.circle)),
         _ => Container(
-            width: 18,
-            height: 18,
+            width: 20,
+            height: 20,
             decoration: BoxDecoration(
               color: kind == ItemKind.done ? p.ink : Colors.transparent,
-              borderRadius: BorderRadius.circular(2.5),
+              borderRadius: BorderRadius.circular(4.5),
               border: Border.all(color: p.ink, width: 1.6),
             ),
             child: kind == ItemKind.done ? Icon(Icons.check, size: 14, color: p.card) : null,
           ),
       };
 
-  /// `★` marks a highlighted line; the text fonts do not have it.
-  static TextSpan _withStars(Palette p, String text) {
-    final parts = text.split('★');
+  /// A page number stays on the line of its "p.".
+  static final _page = RegExp(r'\bp\. (?=\d)');
+  static final _starred = RegExp(r'\(([^()]*?)\s*★\s*\)');
+
+  /// `★` stands for the highlighter of the notebook: on a whole line, or on the
+  /// page number it stands beside.
+  static TextSpan _marked(Palette p, String text, bool done) {
+    text = text.replaceAll(_page, 'p.\u00a0');
+    final style = done ? null : TextStyle(backgroundColor: p.stroke, color: p.flat ? p.ink : p.onMarker);
+    TextSpan plain(String s) => TextSpan(text: s.replaceAll('★', '').trimRight());
+    if (text.startsWith('★')) {
+      return TextSpan(text: text.replaceAll('★', '').trim(), style: style, semanticsLabel: 'highlighted: ${text.replaceAll('★', '').trim()}');
+    }
+    final m = _starred.firstMatch(text);
+    if (m == null) return plain(text);
     return TextSpan(children: [
-      for (final (i, s) in parts.indexed) ...[
-        if (i > 0)
-          WidgetSpan(
-            alignment: PlaceholderAlignment.middle,
-            child: Icon(Icons.star_rounded, size: 16, color: p.accent, semanticLabel: 'highlighted'),
-          ),
-        if (s.isNotEmpty) TextSpan(text: s),
-      ],
+      TextSpan(text: text.substring(0, m.start)),
+      TextSpan(text: '\u00a0${m[1]}\u00a0', style: style, semanticsLabel: '${m[1]}, highlighted'),
+      plain(text.substring(m.end)),
     ]);
   }
 }

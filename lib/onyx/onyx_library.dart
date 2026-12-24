@@ -69,6 +69,51 @@ class OnyxLibrary extends ChangeNotifier {
   /// The PDF of [e] if it is on this device.
   File? local(OnyxEntry e) => _here.contains(e.sha) ? _file(e) : null;
 
+  /// The notebooks not on this device yet.
+  List<OnyxEntry> get missing => [
+        for (final e in _entries)
+          if (local(e) == null) e,
+      ];
+
+  /// Set while [downloadAll] runs.
+  ({int done, int total})? get progress => _progress;
+  ({int done, int total})? _progress;
+
+  /// Why the last [downloadAll] ended early.
+  Exception? get downloadError => _downloadError;
+  Exception? _downloadError;
+  bool _stop = false;
+
+  /// Asked to stop, once the notebook under way is here.
+  bool get stopping => _progress != null && _stop;
+
+  /// Bring every notebook to this device, latest first. A later call goes on
+  /// from where the last one ended.
+  Future<void> downloadAll() async {
+    if (_progress != null) return;
+    _stop = false;
+    _downloadError = null;
+    var done = 0;
+    try {
+      for (var left = missing; left.isNotEmpty && !_stop; left = missing) {
+        _progress = (done: done, total: done + left.length);
+        notifyListeners();
+        await open(left.first);
+        done++;
+      }
+    } on Exception catch (e) {
+      _downloadError = e;
+    }
+    _progress = null;
+    notifyListeners();
+  }
+
+  /// End [downloadAll] after the notebook under way.
+  void stopDownload() {
+    _stop = true;
+    notifyListeners();
+  }
+
   /// The list of the last time, for a start without connection.
   Future<void> load() async {
     await dir.create(recursive: true);
@@ -121,10 +166,18 @@ class OnyxLibrary extends ChangeNotifier {
     }
   }
 
+  final _opening = <String, Future<File>>{};
+
   /// The PDF of [e], downloaded the first time.
   Future<File> open(OnyxEntry e) async {
+    if (local(e) != null) return _file(e);
+    return _opening[e.sha] ??= _download(e).whenComplete(() {
+      _opening.remove(e.sha);
+    });
+  }
+
+  Future<File> _download(OnyxEntry e) async {
     final f = _file(e);
-    if (local(e) != null) return f;
     final b = branch();
     if (b == null) throw const RemoteException('offline', offline: true);
     final tmp = File('${f.path}.part');

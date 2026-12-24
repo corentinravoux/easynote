@@ -188,32 +188,40 @@ class _SettingsPageState extends State<SettingsPage> {
             if (help != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text(help, style: TextStyle(fontSize: 13, color: p.muted, height: 1.35)),
+                child: Text(help, style: TextStyle(fontSize: 14, color: p.muted, height: 1.35)),
               ),
           ]),
         );
 
-    Widget section(String title, List<Widget> children) => Padding(
-          padding: const EdgeInsets.only(bottom: 28),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: titleText(p, size: 20)),
-            const SizedBox(height: 4),
-            Container(height: 1.5, width: 48, color: p.accent),
-            const SizedBox(height: 16),
-            ...children,
-          ]),
+    Widget section(String title, List<Widget> children) => Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+          decoration: BoxDecoration(
+            color: p.card,
+            borderRadius: BorderRadius.circular(corner),
+            border: p.flat ? Border.all(color: p.border) : null,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: titleText(p, size: 22)),
+              const SizedBox(height: 14),
+              ...children,
+            ]),
+          ),
         );
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: p.desk,
-        surfaceTintColor: Colors.transparent,
-        foregroundColor: p.ink,
-        title: Text('Settings', style: titleText(p, size: 20)),
+        title: const Text('Settings'),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: FilledButton(onPressed: _save, child: const Text('Save settings')),
+            child: FilledButton(
+              onPressed: _save,
+              style: FilledButton.styleFrom(backgroundColor: p.marker, foregroundColor: p.onMarker),
+              child: const Text('Save settings'),
+            ),
           ),
         ],
       ),
@@ -222,7 +230,7 @@ class _SettingsPageState extends State<SettingsPage> {
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+              constraints: const BoxConstraints(maxWidth: 600),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 section('GitHub repository', [
                   Text(

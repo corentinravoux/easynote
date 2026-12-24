@@ -66,9 +66,9 @@ flutter:
     - assets/icon/easynote.png
 
   fonts:
-    - family: Literata
+    - family: Bricolage
       fonts:
-        - asset: assets/fonts/Literata.ttf
+        - asset: assets/fonts/BricolageGrotesque.ttf
     - family: Atkinson
       fonts:
         - asset: assets/fonts/AtkinsonHyperlegible-Regular.ttf

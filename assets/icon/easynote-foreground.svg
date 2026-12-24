@@ -1,16 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><g transform="translate(512 512) scale(0.74) translate(-512 -512)">
-  <rect x="250" y="236" width="560" height="420" rx="34" fill="#8FA9D1"
-        transform="rotate(9 512 512)"/>
-  <g transform="rotate(-5 512 512)">
-    <rect x="200" y="300" width="624" height="452" rx="36" fill="#FFFFFF"/>
-    <rect x="262" y="350" width="250" height="46" rx="23" fill="#1F2A44"/>
-    <rect x="200" y="430" width="624" height="18" fill="#C8344F"/>
-    <rect x="268" y="498" width="62" height="62" rx="12" fill="none"
-          stroke="#1F2A44" stroke-width="14"/>
-    <path d="M281 529 l16 17 l30 -37" fill="none" stroke="#1F2A44"
-          stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
-    <rect x="364" y="520" width="390" height="18" rx="9" fill="#B9CBE6"/>
-    <circle cx="299" cy="633" r="15" fill="#1F2A44"/>
-    <rect x="364" y="624" width="310" height="18" rx="9" fill="#B9CBE6"/>
+  <g transform="rotate(-7 512 512)">
+    <rect x="262" y="186" width="500" height="652" rx="46" fill="#2F5BD0"/>
+    <clipPath id="book"><rect x="262" y="186" width="500" height="652" rx="46"/></clipPath><g clip-path="url(#book)" stroke="#6F90E8" stroke-width="40"><path d="M-400 840 L260 180"/><path d="M-296 840 L364 180"/><path d="M-192 840 L468 180"/><path d="M-88 840 L572 180"/><path d="M16 840 L676 180"/><path d="M120 840 L780 180"/><path d="M224 840 L884 180"/><path d="M328 840 L988 180"/><path d="M432 840 L1092 180"/><path d="M536 840 L1196 180"/><path d="M640 840 L1300 180"/><path d="M744 840 L1404 180"/><path d="M848 840 L1508 180"/></g>
+    <rect x="326" y="292" width="372" height="250" rx="20" fill="#FFFFFF"/>
+    <rect x="364" y="338" width="250" height="72" rx="10" fill="#FFE45C"/>
+    <path d="M378 374 H590" stroke="#1B1C3A" stroke-width="26" stroke-linecap="round"/>
+    <path d="M378 474 H646" stroke="#1B1C3A" stroke-width="18" stroke-linecap="round"/>
   </g></g>
 </svg>

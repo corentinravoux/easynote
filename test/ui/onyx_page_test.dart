@@ -47,12 +47,12 @@ void main() {
     await t.pump();
     expect(find.text('1 May 2026'), findsOneWidget);
     expect(find.text('Ideas'), findsNothing);
-    await t.tap(find.text('Work'));
+    await t.tap(find.text('Work'), warnIfMissed: false);
     await t.pump();
     expect(find.text('01_05_26'), findsNothing);
-    await t.tap(find.text('2026'));
+    await t.tap(find.text('2026'), warnIfMissed: false);
     await t.pump();
-    expect(find.text('Changed 2 April 2026'), findsOneWidget);
+    expect(find.text('2 April 2026'), findsOneWidget);
     // The system's back button goes up one folder at a time.
     await t.binding.handlePopRoute();
     await t.pump();
@@ -60,17 +60,56 @@ void main() {
     await t.binding.handlePopRoute();
     await t.pump();
     expect(find.text('01_05_26'), findsOneWidget);
-    await t.tap(find.text('Work'));
+    await t.tap(find.text('Work'), warnIfMissed: false);
     await t.pump();
-    await t.tap(find.text('2026'));
+    await t.tap(find.text('2026'), warnIfMissed: false);
     await t.pump();
 
     branch.fail = const RemoteException('offline', offline: true);
-    await t.tap(find.text('Ideas'));
+    await t.tap(find.text('Ideas'), warnIfMissed: false);
     await t.pump();
     await t.pump();
     expect(find.textContaining('not on this device yet'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
+  });
+
+  testWidgets('download all: says why it stopped, goes on, and ends when every notebook is here', (t) async {
+    final branch = FakeOnyxBranch();
+    late AppController c;
+    late OnyxLibrary library;
+    await t.runAsync(() async {
+      await branch.put({
+        // In a folder, so that no first page is drawn.
+        for (final n in ['a', 'b', 'c']) 'Work/$n.pdf': (bytes: utf8.encode(n), modified: DateTime(2026, 4, 2)),
+      });
+      final store = await LocalStore.open(Directory('${tmp.path}/n'), File('${tmp.path}/s.json'));
+      c = AppController(store: store, remoteFactory: () => null, device: 'phone')..folder = onyxFolder;
+      library = OnyxLibrary(Directory('${tmp.path}/lib'), () => branch);
+      await library.load();
+      await library.refresh();
+    });
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Palette.eink, Brightness.light),
+      home: HomePage(controller: c, notebooks: library, onSettings: () {}),
+    ));
+    Future<void> press() async {
+      await t.tap(find.textContaining('Download all'));
+      for (var i = 0; i < 100 && library.progress != null; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+        await t.pump();
+      }
+      await t.pump();
+    }
+
+    expect(find.text('0 of 3 notebooks on this device.'), findsOneWidget);
+    branch.fail = const RemoteException('offline', offline: true);
+    await press();
+    expect(find.textContaining('No connection. 3 of 3'), findsOneWidget);
+    branch.fail = null;
+    await press();
+    expect(library.missing, isEmpty);
+    expect(find.textContaining('All 3 notebooks are on this device.'), findsOneWidget);
+    expect(find.textContaining('Download all'), findsNothing);
   });
 
   testWidgets('settings: saving elsewhere keeps sending the notebooks', (t) async {

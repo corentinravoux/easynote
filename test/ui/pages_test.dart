@@ -6,6 +6,7 @@ import 'package:easynote/app/controller.dart';
 import 'package:easynote/store/local_store.dart';
 import 'package:easynote/sync/fake_remote.dart';
 import 'package:easynote/sync/remote_repo.dart';
+import 'package:easynote/ui/cover.dart';
 import 'package:easynote/ui/editor/editor_page.dart';
 import 'package:easynote/ui/editor/item_row.dart';
 import 'package:easynote/ui/home_page.dart';
@@ -85,7 +86,7 @@ void main() {
     await t.pumpWidget(app(HomePage(controller: c, onSettings: () {})));
     expect(find.byType(FloatingActionButton), findsOneWidget);
     expect(find.text('Folders'), findsNothing);
-    await t.tap(find.text('lya'));
+    await t.tap(find.text('lya'), warnIfMissed: false);
     await t.pump();
     expect(find.text('Notes'), findsOneWidget); // breadcrumb back to the top
     expect(find.text('P1D'), findsOneWidget);
@@ -111,7 +112,7 @@ void main() {
       builder: (ctx) => Scaffold(
         body: TextButton(
           onPressed: () => Navigator.of(ctx).push(MaterialPageRoute(
-            builder: (_) => EditorPage(controller: c, path: 'inbox.md', folder: '', onSettings: () {}),
+            builder: (_) => EditorPage(controller: c, path: 'inbox.md', folder: '', onSettings: () {}, covers: Covers([])),
           )),
           child: const Text('open'),
         ),
@@ -132,7 +133,7 @@ void main() {
   testWidgets('editor: Ctrl+Enter turns a bullet into a checkbox', (t) async {
     await t.runAsync(setUpController);
     await sized(t, 1200, 800);
-    await t.pumpWidget(app(EditorPage(controller: c, path: 'inbox.md', folder: '', onSettings: () {})));
+    await t.pumpWidget(app(EditorPage(controller: c, path: 'inbox.md', folder: '', onSettings: () {}, covers: Covers([]))));
     await waitFor(t, editorLoaded, 'the editor to load');
     await t.tap(find.descendant(of: find.byType(ItemRow).first, matching: find.byType(TextField)));
     await t.pump();
@@ -146,7 +147,7 @@ void main() {
   testWidgets('editor: text is on disk after one second without closing', (t) async {
     await t.runAsync(setUpController);
     await sized(t, 1200, 800);
-    await t.pumpWidget(app(EditorPage(controller: c, path: 'inbox.md', folder: '', onSettings: () {})));
+    await t.pumpWidget(app(EditorPage(controller: c, path: 'inbox.md', folder: '', onSettings: () {}, covers: Covers([]))));
     await waitFor(t, editorLoaded, 'the editor to load');
     await t.enterText(find.descendant(of: find.byType(ItemRow).first, matching: find.byType(TextField)), 'draft');
     await t.pump(const Duration(milliseconds: 1100));

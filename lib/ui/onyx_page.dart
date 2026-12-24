@@ -8,7 +8,7 @@ import '../onyx/onyx_branch.dart';
 import '../onyx/onyx_library.dart';
 import '../store/paths.dart';
 import '../sync/remote_repo.dart';
-import 'note_grid.dart';
+import 'cover.dart';
 import 'theme.dart';
 
 String notebookName(OnyxEntry e) {
@@ -18,10 +18,23 @@ String notebookName(OnyxEntry e) {
 
 String _day(DateTime d) => '${dayMonth(d)} ${d.year}';
 
-String _size(int bytes) => '${(bytes / (1024 * 1024)).clamp(0.1, double.infinity).toStringAsFixed(1)} MB';
+String _size(int bytes) {
+  final mb = bytes / (1024 * 1024);
+  return mb < 10 ? '${mb.clamp(0.1, 10).toStringAsFixed(1)} MB' : '${mb.round()} MB';
+}
 
-void openNotebook(BuildContext context, OnyxLibrary library, OnyxEntry e) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => NotebookPage(library: library, entry: e)));
+/// What to tell when a download failed.
+String _problem(Exception e, {required String offline, required String what}) => switch (e) {
+      AuthException() => 'GitHub refused the token. Check it in the settings.',
+      RemoteException(offline: true) => offline,
+      RemoteException(:final message) => '$what could not be downloaded: $message',
+      FileSystemException(:final message) => '$what could not be saved: $message',
+      _ => '$what could not be downloaded.',
+    };
+
+void openNotebook(BuildContext context, OnyxLibrary library, OnyxEntry e, Covers covers) =>
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => NotebookPage(library: library, entry: e, cover: covers[parentOf(e.path)])));
 
 /// One folder of handwritten notebooks, as on the tablet: its subfolders, then
 /// its notebooks as covers, latest first.
@@ -32,106 +45,207 @@ class OnyxView extends StatelessWidget {
   final String folder;
   final void Function(String folder) onOpenFolder;
   final double pad;
+  final Covers covers;
   const OnyxView(
-      {super.key, required this.library, required this.folder, required this.onOpenFolder, required this.pad});
+      {super.key,
+      required this.library,
+      required this.folder,
+      required this.onOpenFolder,
+      required this.pad,
+      required this.covers});
 
   @override
   Widget build(BuildContext context) {
     final folders = library.foldersIn(folder);
     final entries = library.entriesIn(folder);
     return CustomScrollView(key: ValueKey(folder), slivers: [
+      if (folder.isEmpty)
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(pad, 14, pad, 0),
+          sliver: SliverToBoxAdapter(child: _Downloads(library)),
+        ),
       if (folders.isNotEmpty)
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(pad, 14, pad, 6),
+          padding: EdgeInsets.fromLTRB(pad, 16, pad, 4),
           sliver: SliverToBoxAdapter(
-            child: Wrap(spacing: 10, runSpacing: 10, children: [
+            child: FolderTiles([
               for (final f in folders)
-                FolderTab(name: basenameOf(f), count: library.countUnder(f), onTap: () => onOpenFolder(f)),
+                (
+                  name: basenameOf(f),
+                  about: switch (library.countUnder(f)) { 1 => '1 notebook', final n => '$n notebooks' },
+                  cover: covers[f],
+                  onTap: () => onOpenFolder(f),
+                  onMenu: null,
+                ),
             ]),
           ),
         ),
       SliverPadding(
-        padding: EdgeInsets.fromLTRB(pad, 14, pad, 96),
+        padding: EdgeInsets.fromLTRB(pad, 16, pad, 96),
         sliver: SliverGrid.builder(
           gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 210,
-            mainAxisSpacing: 20,
-            crossAxisSpacing: 16,
-            childAspectRatio: 0.62,
+            maxCrossAxisExtent: 215,
+            mainAxisSpacing: 14,
+            crossAxisSpacing: 12,
+            childAspectRatio: 0.72,
           ),
           itemCount: entries.length,
-          itemBuilder: (context, i) => _Cover(library, entries[i]),
+          itemBuilder: (context, i) => _Notebook(library, entries[i], covers),
         ),
       ),
     ]);
   }
 }
 
-class _Cover extends StatelessWidget {
+/// How many notebooks are on this device, and the button that brings the rest.
+class _Downloads extends StatelessWidget {
+  final OnyxLibrary library;
+  const _Downloads(this.library);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final total = library.entries.length;
+    final left = library.missing;
+    final running = library.progress;
+    final error = library.downloadError;
+
+    final String text;
+    if (library.stopping) {
+      text = 'Stopping after this notebook…';
+    } else if (running != null) {
+      text = 'Downloading ${running.done + 1} of ${running.total}…';
+    } else if (error != null && left.isNotEmpty) {
+      text = _problem(error,
+          offline: 'No connection. ${left.length} of $total notebooks are not on this device yet.',
+          what: 'The next notebook');
+    } else if (left.isEmpty) {
+      text = total == 1 ? 'The notebook is on this device.' : 'All $total notebooks are on this device.';
+    } else {
+      text = '${total - left.length} of $total notebooks on this device.';
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        runSpacing: 10,
+        children: [
+          Semantics(
+            liveRegion: running == null,
+            child: Text.rich(
+              TextSpan(children: [
+                if (left.isEmpty)
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Icon(Icons.offline_pin_outlined, size: 20, color: p.muted),
+                    ),
+                  ),
+                TextSpan(text: text),
+              ]),
+              style: TextStyle(
+                  fontSize: 15, height: 1.35, color: error != null && running == null ? p.accent : p.muted),
+            ),
+          ),
+          if (running != null)
+            OutlinedButton(onPressed: library.stopping ? null : library.stopDownload, child: const Text('Stop'))
+          else if (left.isNotEmpty)
+            FilledButton.icon(
+              onPressed: library.downloadAll,
+              icon: const Icon(Icons.download, size: 19),
+              label: Text('Download all, ${_size(left.fold(0, (n, e) => n + e.size))}'),
+            ),
+        ],
+      ),
+      if (running != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: LinearProgressIndicator(
+            value: running.done / running.total,
+            minHeight: 8,
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// A notebook: closed under its cover until it is on this device, then open on
+/// its first page.
+class _Notebook extends StatelessWidget {
   final OnyxLibrary library;
   final OnyxEntry entry;
-  const _Cover(this.library, this.entry);
+  final Covers covers;
+  const _Notebook(this.library, this.entry, this.covers);
+
+  Cover get cover => covers[parentOf(entry.path)];
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final file = library.local(entry);
+    final name = notebookName(entry);
     final date = dateInName(entry.path);
     final about = date != null
         ? _day(date)
         : entry.modified.year > 1970
-            ? 'Changed ${_day(entry.modified.toLocal())}'
+            ? _day(entry.modified.toLocal())
             : '';
-    return Semantics(
-      button: true,
-      label: notebookName(entry),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => openNotebook(context, library, entry),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Material(
-              color: p.card,
-              shape: RoundedRectangleBorder(
-                borderRadius: const BorderRadius.horizontal(left: Radius.circular(2), right: Radius.circular(8)),
-                side: BorderSide(color: p.border),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => openNotebook(context, library, entry),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Container(width: 7, color: p.accent),
-                  Expanded(child: file != null ? _FirstPage(file) : _blank(p)),
-                ]),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(notebookName(entry), style: titleText(p, size: 16), maxLines: 1, overflow: TextOverflow.ellipsis),
-          Text(about, style: TextStyle(fontSize: 13, color: p.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
-        ]),
-      ),
+    return CoverButton(
+      cover: cover,
+      label: file == null ? '$name, not on this device' : name,
+      onTap: () => openNotebook(context, library, entry, covers),
+      child: file == null ? _closed(p, name, about) : _open(p, file, name, about),
     );
   }
 
-  /// Not on this device yet.
-  Widget _blank(Palette p) => CustomPaint(
-        painter: RuledPaper(p.rule, top: 14),
-        child: Align(
-          alignment: Alignment.bottomRight,
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.cloud_download_outlined, size: 16, color: p.muted),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(_size(entry.size),
-                    maxLines: 1, style: TextStyle(fontSize: 12.5, color: p.muted)),
+  Widget _closed(Palette p, String name, String about) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 26, 16, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          CoverLabel(name, about: about),
+          const Spacer(),
+          Align(
+            // Away from the floating button.
+            alignment: Alignment.bottomLeft,
+            child: Container(
+              decoration: BoxDecoration(
+                color: p.label,
+                borderRadius: BorderRadius.circular(20),
+                border: p.flat ? Border.all(color: p.ink) : null,
               ),
-            ]),
+              padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.download, size: 16, color: p.onLabel),
+                const SizedBox(width: 4),
+                Flexible(
+                    child: Text(_size(entry.size),
+                        maxLines: 1, style: TextStyle(fontSize: 13, height: 1.2, color: p.onLabel))),
+              ]),
+            ),
           ),
-        ),
+        ]),
       );
+
+  Widget _open(Palette p, File file, String name, String about) {
+    final on = cover.onBand(p);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(child: ColoredBox(color: Colors.white, child: _FirstPage(file))),
+      CardBand(
+        cover: cover,
+        below: true,
+        padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(name, style: titleText(p, size: 16, color: on), maxLines: 1, overflow: TextOverflow.ellipsis),
+          if (about.isNotEmpty)
+            Text(about,
+                style: TextStyle(fontSize: 13, height: 1.3, color: on), maxLines: 1, overflow: TextOverflow.ellipsis),
+        ]),
+      ),
+    ]);
+  }
 }
 
 class _FirstPage extends StatelessWidget {
@@ -146,10 +260,23 @@ class _FirstPage extends StatelessWidget {
         errorBuilder: (_, _, _) => const SizedBox.expand(),
         builder: (_, doc) => doc == null
             ? const SizedBox.expand()
-            : ColoredBox(
-                color: Colors.white,
-                child: PdfPageView(document: doc, pageNumber: 1, decoration: const BoxDecoration(color: Colors.white)),
-              ),
+            // As wide as the tile, and cut at the bottom.
+            : LayoutBuilder(builder: (context, box) {
+                final page = doc.pages.first;
+                return ClipRect(
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minHeight: 0,
+                    maxHeight: double.infinity,
+                    child: SizedBox(
+                      width: box.maxWidth,
+                      height: box.maxWidth * page.height / page.width,
+                      child: PdfPageView(
+                          document: doc, pageNumber: 1, decoration: const BoxDecoration(color: Colors.white)),
+                    ),
+                  ),
+                );
+              }),
       );
 }
 
@@ -157,7 +284,8 @@ class _FirstPage extends StatelessWidget {
 class NotebookPage extends StatefulWidget {
   final OnyxLibrary library;
   final OnyxEntry entry;
-  const NotebookPage({super.key, required this.library, required this.entry});
+  final Cover cover;
+  const NotebookPage({super.key, required this.library, required this.entry, this.cover = Cover.loose});
 
   @override
   State<NotebookPage> createState() => _NotebookPageState();
@@ -181,14 +309,9 @@ class _NotebookPageState extends State<NotebookPage> {
     File? file;
     try {
       file = await widget.library.open(widget.entry);
-    } on AuthException {
-      error = 'GitHub refused the token. Check it in the settings.';
-    } on RemoteException catch (e) {
-      error = e.offline
-          ? 'This notebook is not on this device yet. Connect once to download it.'
-          : 'The notebook could not be downloaded: ${e.message}';
-    } on FileSystemException catch (e) {
-      error = 'The notebook could not be saved: ${e.message}';
+    } on Exception catch (e) {
+      error = _problem(e,
+          offline: 'This notebook is not on this device yet. Connect once to download it.', what: 'The notebook');
     }
     if (mounted) {
       setState(() {
@@ -201,17 +324,29 @@ class _NotebookPageState extends State<NotebookPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final ground = widget.cover.band(p);
+    final on = widget.cover.onBand(p);
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: p.desk,
-        surfaceTintColor: Colors.transparent,
-        foregroundColor: p.ink,
-        title: Text(notebookName(widget.entry), style: titleText(p, size: 20)),
+        backgroundColor: ground,
+        foregroundColor: on,
+        systemOverlayStyle: overlay(ground),
+        title: Text(notebookName(widget.entry), style: titleText(p, size: 20, color: on)),
+        bottom: p.flat
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(16),
+                child: Container(
+                  height: 16,
+                  foregroundDecoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: p.ink))),
+                  child: CustomPaint(painter: CoverPaint(widget.cover, p, scale: 0.7), size: Size.infinite),
+                ),
+              )
+            : null,
         actions: [
           if (_pages != null)
             Padding(
               padding: const EdgeInsets.only(right: 20),
-              child: Text('${_page ?? 1} of $_pages', style: TextStyle(fontSize: 14.5, color: p.muted)),
+              child: Text('${_page ?? 1} of $_pages', style: TextStyle(fontSize: 15, color: on)),
             ),
         ],
       ),
