@@ -106,7 +106,7 @@ class _EasyNoteAppState extends State<EasyNoteApp> {
     _refresh = Timer.periodic(const Duration(minutes: 30), (_) {
       if (_c.flushEditor == null) _c.sync();
     });
-    scheduleOnyxJob(_settings.onyxDir != null);
+    scheduleOnyxJob(_settings.sendNotebooks);
     _sendNotebooks();
     Future.wait([_c.reload(), _notebooks.load()]).then((_) {
       _c.folder = _c.homeFolder;
@@ -133,10 +133,9 @@ class _EasyNoteAppState extends State<EasyNoteApp> {
   int _sendRun = 0;
   Future<void> _sending = Future.value();
   Timer? _sendAgain;
-  final _toldTooLarge = <String>{};
 
-  /// Send what the tablet's note app has exported since the last time. A new
-  /// call stops the run under way after its current file and takes over, so
+  /// Send what was written in the tablet's Notes app since the last time. A new
+  /// call stops the run under way after its current notebook and takes over, so
   /// changed settings apply at once.
   Future<void> _sendNotebooks({int retries = 3}) {
     if (!Platform.isAndroid) return Future.value();
@@ -149,15 +148,9 @@ class _EasyNoteAppState extends State<EasyNoteApp> {
       final r = await onyxUploader(widget.dataDir, _settings, _token, cancelled: () => id != _sendRun)?.run();
       if (r == null || !mounted) return;
       if (r.sent.isNotEmpty) await _notebooks.refresh();
-      // A notebook closed a moment ago is still being exported.
+      // Written in a moment ago.
       if (r.waiting > 0 && retries > 0 && id == _sendRun) {
         _sendAgain = Timer(const Duration(seconds: 65), () => _sendNotebooks(retries: retries - 1));
-      }
-      final tooLarge = r.tooLarge.where(_toldTooLarge.add).toList();
-      final context = _nav.currentContext;
-      if (tooLarge.isNotEmpty && context != null && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Too large to send (over 40 MB): ${tooLarge.join(', ')}')));
       }
     }()
         .catchError((Object _) {});
@@ -212,7 +205,7 @@ class _EasyNoteAppState extends State<EasyNoteApp> {
     await s.save(widget.settingsFile);
     setState(() => _settings = s);
     _c.device = s.device;
-    await scheduleOnyxJob(s.onyxDir != null);
+    await scheduleOnyxJob(s.sendNotebooks);
     _sendNotebooks();
     await _c.sync();
   }

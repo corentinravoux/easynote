@@ -29,8 +29,8 @@ There is no server to run.
   listing your recent notes.
 - **Today:** a dated to-do list becomes a board, with numbered priorities, the
   reasons behind them, and what can wait.
-- **Handwritten notebooks:** an e-ink tablet can send the notebooks of its own
-  note app, exported as PDF, to be read on every device.
+- **Handwritten notebooks:** an Onyx Boox tablet sends the notebooks of its own
+  Notes app, to be read on every device. No export and no Onyx account.
 - **Your data:** plain `.md` files in a private repository. They are
   readable on github.com, every change is a commit, and you can leave
   easynote at any time.
@@ -103,24 +103,30 @@ Without such a note, nothing changes.
 
 ## Handwritten notebooks
 
-For an Android tablet whose own note app can export notebooks as PDF to a
-folder.
+For an Onyx Boox tablet. easynote reads the pen strokes of its Notes app
+directly, draws each notebook as a light PDF, and sends it to GitHub. Nothing
+goes through Onyx.
 
 1. Create a second **private** repository with a README, for the notebooks only,
    and add it to the repositories of your token. Your notes then stay light to
    sync.
 2. On every device, give its name in **Settings**, **Notebooks repository**.
-3. On the tablet, switch on **Send notebooks**, allow access to files, and give
-   the folder.
+3. On the tablet, switch on **Send notebooks** and allow access to all files.
+   Settings then says how many notebooks were found.
 
-New and changed PDFs go out when easynote opens, and about every hour in the
+New and changed notebooks go out when easynote opens, and about every hour in the
 background. Every device lists them under **Notebooks** and downloads one when
 you open it.
 
 - Only the latest version is kept, and each upload replaces the history, so keep
   nothing but notebooks in that repository.
-- Nothing is ever deleted, neither on the tablet nor on GitHub.
-- A PDF above 40 MB is not sent, and Settings says which one.
+- Nothing is ever written on the tablet. A notebook deleted there stays on
+  GitHub.
+- Notebooks locked with a password and those in the recycle bin are not sent.
+- Handwriting, highlighter, lines and rectangles are drawn. Page backgrounds
+  such as grids, pictures and typed text are not.
+- Onyx does not document its format, so an update of the tablet may break this.
+  Tested on a Tab Ultra (Android 11).
 - A notebook named after a day, such as `28_4_26` (day, month, year), is sorted
   by that day, and the last one opens from the Today board.
 
@@ -217,7 +223,8 @@ scripts/install-linux.sh      # install the local Linux build
 | `lib/format/` | note parser and serialiser, file-name slugs |
 | `lib/store/` | the local copy: atomic writes, folders, moves, recent notes |
 | `lib/sync/` | the sync engine and its GitHub client (Git Data API) |
-| `lib/onyx/` | handwritten notebooks: upload, list, download |
+| `lib/onyx/` | handwritten notebooks: reading the tablet's strokes, drawing, upload, list, download |
+| `packages/onyx_notes/` | Android plugin: the list of notebooks of the Onyx Notes app |
 | `lib/app/` | settings, token storage, app state |
 | `lib/ui/` | theme, folder tree, card grid, Today board, notebooks, editor, settings |
 | `android/app/src/main/kotlin/` | the home-screen widget (Jetpack Glance), access to files |
@@ -268,3 +275,7 @@ Then push a tag `v*`.
 
 MIT. Bundled fonts: Literata and Atkinson Hyperlegible, both under the SIL
 Open Font License (see `assets/fonts/`).
+
+The reading of Onyx's stroke files follows
+[BOOX Notes Sync](https://github.com/Bratet/obsidian-boox-cloud-sync) by Ahmed
+Mrabet (MIT).

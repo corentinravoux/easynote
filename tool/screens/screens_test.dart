@@ -93,8 +93,11 @@ void main() {
     final branch = FakeOnyxBranch();
     for (final (i, name) in ['28_4_26', 'Ideas', 'Teaching/Statistics', 'Voids', '02_3_26', 'Meetings'].indexed) {
       await branch.put({
-        '$name.pdf': i == 0 && pdf != null ? File(pdf).readAsBytesSync() : List.filled(3000000 * (i + 1), i),
-      }, now: DateTime(2026, 4, 25 - 4 * i));
+        '$name.pdf': (
+          bytes: i == 0 && pdf != null ? File(pdf).readAsBytesSync() : List.filled(300000 * (i + 1), i),
+          modified: DateTime(2026, 4, 25 - 4 * i),
+        ),
+      });
     }
     notebooks = OnyxLibrary(Directory('${tmp.path}/notebooks'), () => branch);
     await notebooks.load();

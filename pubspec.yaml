@@ -39,6 +39,9 @@ dependencies:
   home_widget: ^0.10.0
   pdfrx: 2.13.1
   workmanager: ^0.10.11
+  onyx_notes:
+    path: packages/onyx_notes
+  archive: ^4.8.0
 
 dev_dependencies:
   flutter_test:

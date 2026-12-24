@@ -24,7 +24,10 @@ void main() {
     late AppController c;
     late OnyxLibrary library;
     await t.runAsync(() async {
-      await branch.put({'01_05_26.pdf': utf8.encode('a'), 'Work/Ideas.pdf': utf8.encode('b')}, now: DateTime(2026, 4, 2));
+      await branch.put({
+        '01_05_26.pdf': (bytes: utf8.encode('a'), modified: DateTime(2026, 4, 2)),
+        'Work/Ideas.pdf': (bytes: utf8.encode('b'), modified: DateTime(2026, 4, 2)),
+      });
       final store = await LocalStore.open(Directory('${tmp.path}/n'), File('${tmp.path}/s.json'));
       final remote = FakeRemote({'inbox.md': utf8.encode('# Inbox\n- a\n')});
       c = AppController(store: store, remoteFactory: () => remote, device: 'phone');
@@ -54,12 +57,12 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
   });
 
-  testWidgets('settings: saving elsewhere keeps the notebooks folder', (t) async {
+  testWidgets('settings: saving elsewhere keeps sending the notebooks', (t) async {
     Settings? saved;
     await t.pumpWidget(MaterialApp(
       theme: buildTheme(Palette.light, Brightness.light),
       home: SettingsPage(
-        settings: Settings(owner: 'o', repo: 'r', onyxDir: '/x/note'),
+        settings: Settings(owner: 'o', repo: 'r', sendNotebooks: true),
         tokens: MemoryTokenStore('t'),
         notesPath: '',
         onSave: (s, _) async => saved = s,
@@ -67,7 +70,7 @@ void main() {
     ));
     await t.tap(find.text('Save settings'));
     await t.pump();
-    expect(saved!.onyxDir, '/x/note');
-    expect(Settings.fromJson(saved!.toJson()).onyxDir, '/x/note');
+    expect(saved!.sendNotebooks, isTrue);
+    expect(Settings.fromJson({'onyxDir': '/x/note'}).sendNotebooks, isTrue);
   });
 }

@@ -5,7 +5,7 @@ import '../store/blob_sha.dart';
 import '../sync/github_remote.dart';
 import '../sync/remote_repo.dart';
 
-/// A handwritten notebook, exported as PDF, on the notebooks branch.
+/// A handwritten notebook, as a PDF, in the notebooks repository.
 class OnyxEntry {
   final String path, sha;
   final DateTime modified;
@@ -30,9 +30,12 @@ abstract class OnyxBranch {
 
   Future<List<int>> fetch(String sha);
 
-  /// Add or replace [files]; the other notebooks stay.
-  Future<void> put(Map<String, List<int>> files, {required DateTime now});
+  /// Add or replace [files] and drop the paths in [remove]; the other
+  /// notebooks stay.
+  Future<void> put(Map<String, OnyxFile> files, {Set<String> remove = const {}});
 }
+
+typedef OnyxFile = ({List<int> bytes, DateTime modified});
 
 /// Lists the notebooks with their dates, which git itself does not keep.
 const _indexPath = 'index.json';
@@ -83,20 +86,21 @@ class GithubOnyxBranch implements OnyxBranch {
   @override
   Future<List<int>> fetch(String sha) => _api.blob(sha);
 
-  /// Encoded in another isolate: up to 40 MB would freeze the app.
+  /// Encoded in another isolate: a long notebook would freeze the app.
   Future<String> _blob(List<int> bytes) async {
     final body = await Isolate.run(() => jsonEncode({'content': base64.encode(bytes), 'encoding': 'base64'}));
     return (await _api.send('POST', '/git/blobs', body: body))['sha'] as String;
   }
 
   @override
-  Future<void> put(Map<String, List<int>> files, {required DateTime now}) async {
-    final shas = {for (final e in files.entries) e.key: await _blob(e.value)};
+  Future<void> put(Map<String, OnyxFile> files, {Set<String> remove = const {}}) async {
+    final shas = {for (final e in files.entries) e.key: await _blob(e.value.bytes)};
     // Read after the long uploads, so that the list is as fresh as possible.
     final at = await _api.headSha();
     final all = {
-      for (final e in await list(at)) e.path: e,
-      for (final e in files.entries) e.key: OnyxEntry(e.key, shas[e.key]!, now, e.value.length),
+      for (final e in await list(at))
+        if (!remove.contains(e.path)) e.path: e,
+      for (final e in files.entries) e.key: OnyxEntry(e.key, shas[e.key]!, e.value.modified, e.value.bytes.length),
     };
     final index = await _blob(utf8.encode(const JsonEncoder.withIndent(' ')
         .convert({'files': {for (final e in all.values) e.path: e.toJson()}})));
@@ -148,14 +152,15 @@ class FakeOnyxBranch implements OnyxBranch {
   }
 
   @override
-  Future<void> put(Map<String, List<int>> files, {required DateTime now}) async {
+  Future<void> put(Map<String, OnyxFile> files, {Set<String> remove = const {}}) async {
     _call();
     if (files.containsKey(refused)) throw const RemoteException('GitHub answered HTTP 422');
     puts++;
-    files.forEach((path, bytes) {
-      final sha = gitBlobSha(bytes);
-      blobs[sha] = bytes;
-      entries[path] = OnyxEntry(path, sha, now, bytes.length);
+    entries.removeWhere((path, _) => remove.contains(path));
+    files.forEach((path, f) {
+      final sha = gitBlobSha(f.bytes);
+      blobs[sha] = f.bytes;
+      entries[path] = OnyxEntry(path, sha, f.modified, f.bytes.length);
     });
   }
 }

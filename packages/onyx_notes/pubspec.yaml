@@ -1,0 +1,16 @@
+name: onyx_notes
+description: Reads the list of notebooks of the Onyx Boox Notes app. A plugin, so that the hourly job can use it too.
+version: 1.0.0
+publish_to: none
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.24.0"
+dependencies:
+  flutter:
+    sdk: flutter
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: io.easynote.onyx
+        pluginClass: OnyxNotesPlugin

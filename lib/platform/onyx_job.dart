@@ -2,11 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:onyx_notes/onyx_notes.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../app/settings.dart';
 import '../onyx/onyx_branch.dart';
+import '../onyx/onyx_notes.dart';
 import '../onyx/onyx_uploader.dart';
 import '../sync/github_remote.dart';
 
@@ -25,13 +27,23 @@ OnyxBranch? onyxBranch(Settings s, String? token) {
   ));
 }
 
+/// The notebooks of the Onyx Notes app, null on a device without it.
+Future<List<OnyxNotebook>?> onyxNotebooks() async {
+  try {
+    final rows = await onyxNoteRows();
+    return rows == null ? null : notebooksFrom(rows);
+  } on PlatformException {
+    return null;
+  }
+}
+
 /// Null when this device does not send notebooks.
 OnyxUploader? onyxUploader(Directory dataDir, Settings s, String? token, {bool Function()? cancelled}) {
-  final folder = s.onyxDir;
   final branch = onyxBranch(s, token);
-  if (folder == null || branch == null) return null;
+  if (!s.sendNotebooks || branch == null) return null;
   return OnyxUploader(
-    folder: Directory(folder),
+    notebooks: onyxNotebooks,
+    strokes: Directory(onyxNotesDir),
     cache: onyxCache(dataDir),
     cancelled: cancelled,
     branch: branch,
