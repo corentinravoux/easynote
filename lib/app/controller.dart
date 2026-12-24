@@ -16,10 +16,13 @@ const recentFolder = '@recent';
 /// Virtual folder showing [todayPath] as a board.
 const todayFolder = '@today';
 
-/// Virtual folder listing the handwritten notebooks.
+/// Virtual folder listing the handwritten notebooks. Their own folders are
+/// below it: `@onyx/Work/2026`.
 const onyxFolder = '@onyx';
 
-bool isVirtual(String folder) => folder == recentFolder || folder == todayFolder || folder == onyxFolder;
+bool inNotebooks(String folder) => folder == onyxFolder || isUnder(folder, onyxFolder);
+
+bool isVirtual(String folder) => folder == recentFolder || folder == todayFolder || inNotebooks(folder);
 
 /// The dated to-do list, an ordinary note at the top level.
 const todayPath = 'today.md';

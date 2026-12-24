@@ -110,7 +110,7 @@ class _FolderTreeState extends State<FolderTree> {
             label: 'Notebooks',
             icon: Icons.auto_stories_outlined,
             depth: 0,
-            selected: selected == onyxFolder,
+            selected: selected != null && inNotebooks(selected),
             onTap: () => widget.onSelect(onyxFolder),
             count: widget.notebooks,
           ),

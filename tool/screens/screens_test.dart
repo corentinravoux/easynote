@@ -91,7 +91,7 @@ void main() {
     // A real PDF shows how covers of downloaded notebooks look.
     final pdf = Platform.environment['EASYNOTE_SAMPLE_PDF'];
     final branch = FakeOnyxBranch();
-    for (final (i, name) in ['28_4_26', 'Ideas', 'Teaching/Statistics', 'Voids', '02_3_26', 'Meetings'].indexed) {
+    for (final (i, name) in ['28_4_26', 'Ideas', 'Teaching/Statistics', 'Voids', 'Travel/2025/Lisbon', 'Meetings'].indexed) {
       await branch.put({
         '$name.pdf': (
           bytes: i == 0 && pdf != null ? File(pdf).readAsBytesSync() : List.filled(300000 * (i + 1), i),

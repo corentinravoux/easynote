@@ -115,7 +115,8 @@ goes through Onyx.
    Settings then says how many notebooks were found.
 
 New and changed notebooks go out when easynote opens, and about every hour in the
-background. Every device lists them under **Notebooks** and downloads one when
+background. Every device lists them under **Notebooks**, in the same folders as
+on the tablet, and downloads one when
 you open it.
 
 - Only the latest version is kept, and each upload replaces the history, so keep

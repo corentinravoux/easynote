@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../store/paths.dart';
 import '../sync/remote_repo.dart';
 import 'onyx_branch.dart';
 
@@ -32,6 +33,25 @@ class OnyxLibrary extends ChangeNotifier {
 
   /// Latest first.
   List<OnyxEntry> get entries => _entries;
+
+  /// The notebooks directly inside [folder], as on the tablet.
+  List<OnyxEntry> entriesIn(String folder) => [
+        for (final e in _entries)
+          if (parentOf(e.path) == folder) e,
+      ];
+
+  /// Folders directly inside [parent].
+  List<String> foldersIn(String parent) {
+    final found = <String>{};
+    for (final e in _entries) {
+      for (var f = parentOf(e.path); f.isNotEmpty; f = parentOf(f)) {
+        if (parentOf(f) == parent) found.add(f);
+      }
+    }
+    return found.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  }
+
+  int countUnder(String folder) => _entries.where((e) => isUnder(e.path, folder)).length;
 
   /// The notebook with the latest date in its name.
   OnyxEntry? get latestDated {

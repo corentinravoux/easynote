@@ -19,14 +19,14 @@ void main() {
   setUp(() => tmp = Directory.systemTemp.createTempSync('easynote_onyx_ui_'));
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  testWidgets('notebooks: a tab on the phone, and a clear message offline', (t) async {
+  testWidgets('notebooks: a tab on the phone, folders as on the tablet, and a clear message offline', (t) async {
     final branch = FakeOnyxBranch();
     late AppController c;
     late OnyxLibrary library;
     await t.runAsync(() async {
       await branch.put({
         '01_05_26.pdf': (bytes: utf8.encode('a'), modified: DateTime(2026, 4, 2)),
-        'Work/Ideas.pdf': (bytes: utf8.encode('b'), modified: DateTime(2026, 4, 2)),
+        'Work/2026/Ideas.pdf': (bytes: utf8.encode('b'), modified: DateTime(2026, 4, 2)),
       });
       final store = await LocalStore.open(Directory('${tmp.path}/n'), File('${tmp.path}/s.json'));
       final remote = FakeRemote({'inbox.md': utf8.encode('# Inbox\n- a\n')});
@@ -46,8 +46,24 @@ void main() {
     await t.tap(find.text('Notebooks'));
     await t.pump();
     expect(find.text('1 May 2026'), findsOneWidget);
-    expect(find.text('Changed 2 April 2026 · Work'), findsOneWidget);
-    expect(t.getTopLeft(find.text('01_05_26')).dx, lessThan(t.getTopLeft(find.text('Ideas')).dx));
+    expect(find.text('Ideas'), findsNothing);
+    await t.tap(find.text('Work'));
+    await t.pump();
+    expect(find.text('01_05_26'), findsNothing);
+    await t.tap(find.text('2026'));
+    await t.pump();
+    expect(find.text('Changed 2 April 2026'), findsOneWidget);
+    // The system's back button goes up one folder at a time.
+    await t.binding.handlePopRoute();
+    await t.pump();
+    expect(find.text('2026'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pump();
+    expect(find.text('01_05_26'), findsOneWidget);
+    await t.tap(find.text('Work'));
+    await t.pump();
+    await t.tap(find.text('2026'));
+    await t.pump();
 
     branch.fail = const RemoteException('offline', offline: true);
     await t.tap(find.text('Ideas'));

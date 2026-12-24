@@ -6,7 +6,9 @@ import 'package:pdfrx/pdfrx.dart';
 import '../format/today_list.dart';
 import '../onyx/onyx_branch.dart';
 import '../onyx/onyx_library.dart';
+import '../store/paths.dart';
 import '../sync/remote_repo.dart';
+import 'note_grid.dart';
 import 'theme.dart';
 
 String notebookName(OnyxEntry e) {
@@ -21,24 +23,48 @@ String _size(int bytes) => '${(bytes / (1024 * 1024)).clamp(0.1, double.infinity
 void openNotebook(BuildContext context, OnyxLibrary library, OnyxEntry e) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => NotebookPage(library: library, entry: e)));
 
-/// The handwritten notebooks as covers, latest first.
+/// One folder of handwritten notebooks, as on the tablet: its subfolders, then
+/// its notebooks as covers, latest first.
 class OnyxView extends StatelessWidget {
   final OnyxLibrary library;
+
+  /// Empty for the top level.
+  final String folder;
+  final void Function(String folder) onOpenFolder;
   final double pad;
-  const OnyxView({super.key, required this.library, required this.pad});
+  const OnyxView(
+      {super.key, required this.library, required this.folder, required this.onOpenFolder, required this.pad});
 
   @override
-  Widget build(BuildContext context) => GridView.builder(
-        padding: EdgeInsets.fromLTRB(pad, 14, pad, 96),
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 210,
-          mainAxisSpacing: 20,
-          crossAxisSpacing: 16,
-          childAspectRatio: 0.62,
+  Widget build(BuildContext context) {
+    final folders = library.foldersIn(folder);
+    final entries = library.entriesIn(folder);
+    return CustomScrollView(key: ValueKey(folder), slivers: [
+      if (folders.isNotEmpty)
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(pad, 14, pad, 6),
+          sliver: SliverToBoxAdapter(
+            child: Wrap(spacing: 10, runSpacing: 10, children: [
+              for (final f in folders)
+                FolderTab(name: basenameOf(f), count: library.countUnder(f), onTap: () => onOpenFolder(f)),
+            ]),
+          ),
         ),
-        itemCount: library.entries.length,
-        itemBuilder: (context, i) => _Cover(library, library.entries[i]),
-      );
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(pad, 14, pad, 96),
+        sliver: SliverGrid.builder(
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 210,
+            mainAxisSpacing: 20,
+            crossAxisSpacing: 16,
+            childAspectRatio: 0.62,
+          ),
+          itemCount: entries.length,
+          itemBuilder: (context, i) => _Cover(library, entries[i]),
+        ),
+      ),
+    ]);
+  }
 }
 
 class _Cover extends StatelessWidget {
@@ -51,11 +77,11 @@ class _Cover extends StatelessWidget {
     final p = context.palette;
     final file = library.local(entry);
     final date = dateInName(entry.path);
-    final slash = entry.path.lastIndexOf('/');
-    final about = [
-      if (date != null) _day(date) else if (entry.modified.year > 1970) 'Changed ${_day(entry.modified.toLocal())}',
-      if (slash > 0) entry.path.substring(0, slash),
-    ].join(' · ');
+    final about = date != null
+        ? _day(date)
+        : entry.modified.year > 1970
+            ? 'Changed ${_day(entry.modified.toLocal())}'
+            : '';
     return Semantics(
       button: true,
       label: notebookName(entry),

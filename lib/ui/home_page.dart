@@ -301,13 +301,18 @@ class HomePageState extends State<HomePage> {
         ),
       ];
     }
-    if (c.folder == onyxFolder && !_searching) {
+    if (inNotebooks(c.folder) && !_searching) {
       return [
         if (!_tabs || pad >= 24) _heading(context.palette, pad: pad),
         Expanded(
           child: _notebooks.isEmpty
               ? Center(child: Text('No notebooks yet.', style: noteText(context.palette, color: context.palette.muted)))
-              : OnyxView(library: widget.notebooks!, pad: pad),
+              : OnyxView(
+                  library: widget.notebooks!,
+                  folder: c.folder == onyxFolder ? '' : c.folder.substring(onyxFolder.length + 1),
+                  onOpenFolder: (f) => _select(joinPath(onyxFolder, f)),
+                  pad: pad,
+                ),
         ),
       ];
     }
@@ -373,9 +378,11 @@ class HomePageState extends State<HomePage> {
     } else if (c.folder.isEmpty) {
       title = 'Notes';
     } else {
+      // The first part of a notebook folder is the virtual one.
       final parts = c.folder.split('/');
-      crumbs.add(('Notes', ''));
-      for (var i = 0; i < parts.length - 1; i++) {
+      final books = inNotebooks(c.folder);
+      crumbs.add(books ? ('Notebooks', onyxFolder) : ('Notes', ''));
+      for (var i = books ? 1 : 0; i < parts.length - 1; i++) {
         crumbs.add((parts[i], parts.sublist(0, i + 1).join('/')));
       }
       title = parts.last;
