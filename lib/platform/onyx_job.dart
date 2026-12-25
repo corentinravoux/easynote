@@ -68,6 +68,7 @@ void onyxDispatcher() {
 /// Every hour with a connection, or not at all.
 Future<void> scheduleOnyxJob(bool on) async {
   if (!Platform.isAndroid) return;
+  await FileAccess._channel.invokeMethod('wake', on);
   final w = Workmanager();
   await w.initialize(onyxDispatcher);
   if (on) {

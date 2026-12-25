@@ -22,6 +22,10 @@ class MainActivity : FlutterActivity() {
                         request()
                         result.success(null)
                     }
+                    "wake" -> {
+                        WakeJob.schedule(this, call.arguments as Boolean)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
