@@ -11,8 +11,6 @@ class SyncBadge extends StatelessWidget {
   final VoidCallback onSettings;
   final bool compact;
 
-  /// Colour of the text and icon, for the ground it sits on.
-  final Color? on;
 
   const SyncBadge({
     super.key,
@@ -20,14 +18,14 @@ class SyncBadge extends StatelessWidget {
     required this.onSync,
     required this.onSettings,
     this.compact = false,
-    this.on,
+
   });
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final on = this.on ?? p.onRail;
-    final quiet = this.on ?? p.railMuted;
+    final on = p.ink;
+    final quiet = p.muted;
     final n = status.pending;
     final (IconData icon, String label, Color color, bool strong) = switch (status.phase) {
       SyncPhase.localOnly => (Icons.cloud_off_outlined, 'Local only', quiet, false),
@@ -36,8 +34,8 @@ class SyncBadge extends StatelessWidget {
       SyncPhase.synced => (Icons.cloud_done_outlined, status.message ?? 'Synced', status.message == null ? quiet : on, status.message != null),
       SyncPhase.pending => (Icons.cloud_upload_outlined, '$n unsynced', on, false),
       SyncPhase.offline => (Icons.cloud_off_outlined, n > 0 ? 'Offline, $n unsynced' : 'Offline', on, false),
-      SyncPhase.authError => (Icons.key_off_outlined, 'Token refused', on, true),
-      SyncPhase.error => (Icons.error_outline, status.message ?? 'Sync failed', on, true),
+      SyncPhase.authError => (Icons.key_off_outlined, 'Token refused', p.accent, true),
+      SyncPhase.error => (Icons.error_outline, status.message ?? 'Sync failed', p.accent, true),
     };
     final tooltip = switch (status.phase) {
       SyncPhase.authError => 'GitHub refused the token. Update it in Settings.',

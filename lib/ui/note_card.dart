@@ -2,17 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../app/controller.dart';
 import '../format/note.dart';
-import 'cover.dart';
 import 'theme.dart';
 
-/// A note: its title on the colour of its folder, then its first items.
+/// A note: its title, then its first items.
 class NoteCard extends StatefulWidget {
   final NoteSummary note;
-  final Cover cover;
   final VoidCallback onOpen;
   final bool showFolder;
 
-  const NoteCard({super.key, required this.note, required this.cover, required this.onOpen, this.showFolder = false});
+  const NoteCard({super.key, required this.note, required this.onOpen, this.showFolder = false});
 
   static const _row = 25.0;
 
@@ -31,7 +29,6 @@ class _NoteCardState extends State<NoteCard> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final n = widget.note;
-    final on = widget.cover.onBand(p);
     const body = TextStyle(fontSize: 15, height: 1.3);
     return Semantics(
       button: true,
@@ -42,12 +39,9 @@ class _NoteCardState extends State<NoteCard> {
         onExit: (_) => setState(() => _hover = false),
         child: Material(
           color: p.card,
-          elevation: _hover && !p.flat ? 5 : 0,
-          shadowColor: p.rail.withValues(alpha: 0.5),
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
+                    shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(corner),
-            side: p.flat ? BorderSide(color: p.border) : BorderSide.none,
+            side: BorderSide(color: _hover ? p.muted : p.border),
           ),
           clipBehavior: Clip.antiAlias,
           child: RingInkWell(
@@ -55,21 +49,20 @@ class _NoteCardState extends State<NoteCard> {
             ring: p.ink,
             radius: BorderRadius.circular(corner),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              CardBand(
-                cover: widget.cover,
-                padding: const EdgeInsets.fromLTRB(14, 9, 14, 10),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 13, 16, 0),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(n.title,
-                      style: titleText(p, size: 17, color: on), maxLines: 3, overflow: TextOverflow.ellipsis),
+                      style: titleText(p, size: 17), maxLines: 3, overflow: TextOverflow.ellipsis),
                   if (widget.showFolder && n.folder.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
-                      child: Text(n.folder.replaceAll('/', ' / '), style: TextStyle(fontSize: 13, color: on)),
+                      child: Text(n.folder.replaceAll('/', ' / '), style: TextStyle(fontSize: 13, color: p.muted)),
                     ),
                 ]),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 9, 14, 11),
+                padding: const EdgeInsets.fromLTRB(16, 7, 16, 13),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   for (final line in n.previewLines)
                     Container(

@@ -36,13 +36,12 @@ import org.json.JSONArray
 
 private data class RecentNote(val path: String, val title: String, val preview: String)
 
-// Same palette as the app: a violet band over a white card.
-private val card = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF212342))
-private val ink = ColorProvider(day = Color(0xFF1B1C3A), night = Color(0xFFECEDF8))
-private val muted = ColorProvider(day = Color(0xFF565A7C), night = Color(0xFFABAED0))
-private val band = ColorProvider(day = Color(0xFF25285A), night = Color(0xFF383C68))
-private val onBand = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFFFFFFFF))
-private val rule = ColorProvider(day = Color(0xFFE3E5F0), night = Color(0xFF30335A))
+// Same palette as the app: dark ink on a white sheet.
+private val card = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF1F2227))
+private val ink = ColorProvider(day = Color(0xFF1F242C), night = Color(0xFFE6E8EB))
+private val muted = ColorProvider(day = Color(0xFF5B636F), night = Color(0xFFA2A9B3))
+private val band = ColorProvider(day = Color(0xFFEEF0F2), night = Color(0xFF121417))
+private val rule = ColorProvider(day = Color(0xFFECEEF1), night = Color(0xFF2B2F35))
 
 /// Recent notes of this device. Shows the snapshot the app last saved; it
 /// never syncs by itself. Tapping a note opens it, "+" starts a new one.
@@ -77,14 +76,14 @@ class RecentNotesWidget : GlanceAppWidget() {
                     "easynote",
                     modifier = GlanceModifier.defaultWeight()
                         .clickable(actionStartActivity<MainActivity>(context)),
-                    style = TextStyle(color = onBand, fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold),
                 )
                 Box(
                     modifier = GlanceModifier.size(48.dp)
                         .clickable(actionStartActivity<MainActivity>(context, Uri.parse("easynote://new"))),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("+", style = TextStyle(color = onBand, fontSize = 26.sp))
+                    Text("+", style = TextStyle(color = ink, fontSize = 26.sp))
                 }
             }
             if (notes.isEmpty()) {

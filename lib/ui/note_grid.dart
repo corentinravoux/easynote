@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../app/controller.dart';
 import '../store/paths.dart';
-import 'cover.dart';
 import 'note_card.dart';
+import 'tiles.dart';
 
-/// Subfolders as covered books, then notes as a masonry of cards.
+/// Subfolders as tiles, then notes as a masonry of cards.
 class NoteGrid extends StatelessWidget {
   final AppController controller;
   final List<String> folders;
@@ -17,7 +17,6 @@ class NoteGrid extends StatelessWidget {
   final void Function(String folder)? onFolderMenu;
   final bool showFolders;
   final Widget empty;
-  final Covers covers;
   final double pad;
 
   const NoteGrid({
@@ -28,7 +27,6 @@ class NoteGrid extends StatelessWidget {
     required this.onOpenFolder,
     required this.onOpenNote,
     required this.empty,
-    required this.covers,
     required this.pad,
     this.onFolderMenu,
     this.showFolders = false,
@@ -63,7 +61,6 @@ class NoteGrid extends StatelessWidget {
                 (
                   name: basenameOf(f),
                   about: switch (controller.countUnder(f)) { 0 => 'Empty', 1 => '1 note', final n => '$n notes' },
-                  cover: covers[f],
                   onTap: () => onOpenFolder(f),
                   onMenu: onFolderMenu == null ? null : () => onFolderMenu!(f),
                 ),
@@ -83,7 +80,6 @@ class NoteGrid extends StatelessWidget {
                       child: NoteCard(
                         key: ValueKey(n.path),
                         note: n,
-                        cover: covers[n.folder],
                         showFolder: showFolders,
                         onOpen: () => onOpenNote(n.path),
                       ),

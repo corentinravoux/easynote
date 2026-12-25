@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../app/controller.dart';
 import '../store/paths.dart';
-import 'cover.dart';
 import 'theme.dart';
 
 /// Desktop sidebar: Today, Recent, the top level, and the folder tree.
@@ -15,7 +14,6 @@ class FolderTree extends StatefulWidget {
 
   /// Number of handwritten notebooks; no entry when zero.
   final int notebooks;
-  final Covers covers;
 
   const FolderTree({
     super.key,
@@ -25,7 +23,7 @@ class FolderTree extends StatefulWidget {
     required this.onNewFolder,
     required this.footer,
     this.notebooks = 0,
-    required this.covers,
+
   });
 
   @override
@@ -53,7 +51,7 @@ class _FolderTreeState extends State<FolderTree> {
         final open = !_collapsed.contains(f);
         rows.add(_TreeRow(
           label: basenameOf(f),
-          leading: CoverSwatch(widget.covers[f], onRail: selected != f),
+          icon: Icons.folder_outlined,
           depth: depth,
           selected: selected == f,
           expanded: hasKids ? open : null,
@@ -72,17 +70,17 @@ class _FolderTreeState extends State<FolderTree> {
       color: p.rail,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 16, 20, 12),
+          padding: const EdgeInsets.fromLTRB(18, 20, 20, 16),
           child: Row(children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
-              child: Image.asset('assets/icon/easynote.png', width: 44, height: 44,
+              child: Image.asset('assets/icon/easynote.png', width: 28, height: 28,
                   filterQuality: FilterQuality.medium),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 10),
             Flexible(
               child: Text('easynote',
-                  style: titleText(p, size: 23, color: p.onRail), overflow: TextOverflow.ellipsis),
+                  style: titleText(p, size: 21, color: p.ink), overflow: TextOverflow.ellipsis),
             ),
           ]),
         ),
@@ -120,13 +118,13 @@ class _FolderTreeState extends State<FolderTree> {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 8, 4),
           child: Row(children: [
-            Text('Folders', style: TextStyle(fontSize: 13, color: p.railMuted, fontWeight: FontWeight.w700)),
+            Text('Folders', style: TextStyle(fontSize: 13, color: p.muted, fontWeight: FontWeight.w700)),
             const Spacer(),
             IconButton(
               tooltip: 'New folder',
               visualDensity: VisualDensity.compact,
               iconSize: 18,
-              color: p.railMuted,
+              color: p.muted,
               onPressed: widget.onNewFolder,
               icon: const Icon(Icons.create_new_folder_outlined),
             ),
@@ -136,11 +134,11 @@ class _FolderTreeState extends State<FolderTree> {
           child: rows.isEmpty
               ? Padding(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                  child: Text('No folders yet.', style: TextStyle(fontSize: 13, color: p.railMuted)),
+                  child: Text('No folders yet.', style: TextStyle(fontSize: 13, color: p.muted)),
                 )
               : ListView(padding: const EdgeInsets.only(bottom: 12), children: rows),
         ),
-        Divider(color: p.railMuted.withValues(alpha: p.flat ? 1 : 0.25)),
+        Divider(color: p.border),
         widget.footer,
       ]),
     );
@@ -149,10 +147,7 @@ class _FolderTreeState extends State<FolderTree> {
 
 class _TreeRow extends StatelessWidget {
   final String label;
-  final IconData? icon;
-
-  /// Instead of [icon].
-  final Widget? leading;
+  final IconData icon;
   final int depth;
   final bool selected;
   final bool? expanded;
@@ -163,8 +158,7 @@ class _TreeRow extends StatelessWidget {
 
   const _TreeRow({
     required this.label,
-    this.icon,
-    this.leading,
+    required this.icon,
     required this.depth,
     required this.selected,
     required this.onTap,
@@ -177,7 +171,7 @@ class _TreeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final on = selected ? p.onMarker : p.onRail;
+    final on = selected ? p.onMarker : p.ink;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 1),
       child: Material(
@@ -185,8 +179,8 @@ class _TreeRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(corner),
         child: RingInkWell(
           radius: BorderRadius.circular(corner),
-          ring: selected ? p.onRail : p.marker,
-          hoverColor: p.onRail.withValues(alpha: 0.09),
+          ring: p.ink,
+          hoverColor: p.ink.withValues(alpha: 0.09),
           onTap: onTap,
           onMenu: onMenu,
           child: Container(
@@ -202,13 +196,13 @@ class _TreeRow extends StatelessWidget {
                         onTap: onToggle,
                         child: Center(
                           child: Icon(expanded! ? Icons.expand_more : Icons.chevron_right,
-                              size: 19, color: selected ? on : p.railMuted),
+                              size: 19, color: selected ? on : p.muted),
                         ),
                       ),
               ),
               SizedBox(
                   width: 20,
-                  child: Align(alignment: Alignment.centerLeft, child: leading ?? Icon(icon, size: 19, color: on))),
+                  child: Align(alignment: Alignment.centerLeft, child: Icon(icon, size: 19, color: selected ? on : p.muted))),
               const SizedBox(width: 9),
               Expanded(
                 child: Text(label,
@@ -220,7 +214,7 @@ class _TreeRow extends StatelessWidget {
                     )),
               ),
               if (count != null && count! > 0)
-                Text('$count', style: TextStyle(fontSize: 13, color: selected ? on : p.railMuted)),
+                Text('$count', style: TextStyle(fontSize: 13, color: selected ? on : p.muted)),
             ]),
           ),
         ),

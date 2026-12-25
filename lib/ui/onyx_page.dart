@@ -8,8 +8,8 @@ import '../onyx/onyx_branch.dart';
 import '../onyx/onyx_library.dart';
 import '../store/paths.dart';
 import '../sync/remote_repo.dart';
-import 'cover.dart';
 import 'theme.dart';
+import 'tiles.dart';
 
 String notebookName(OnyxEntry e) {
   final base = e.path.split('/').last;
@@ -32,12 +32,11 @@ String _problem(Exception e, {required String offline, required String what}) =>
       _ => '$what could not be downloaded.',
     };
 
-void openNotebook(BuildContext context, OnyxLibrary library, OnyxEntry e, Covers covers) =>
-    Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => NotebookPage(library: library, entry: e, cover: covers[parentOf(e.path)])));
+void openNotebook(BuildContext context, OnyxLibrary library, OnyxEntry e) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => NotebookPage(library: library, entry: e)));
 
 /// One folder of handwritten notebooks, as on the tablet: its subfolders, then
-/// its notebooks as covers, latest first.
+/// its notebooks, latest first.
 class OnyxView extends StatelessWidget {
   final OnyxLibrary library;
 
@@ -45,14 +44,12 @@ class OnyxView extends StatelessWidget {
   final String folder;
   final void Function(String folder) onOpenFolder;
   final double pad;
-  final Covers covers;
   const OnyxView(
       {super.key,
       required this.library,
       required this.folder,
       required this.onOpenFolder,
-      required this.pad,
-      required this.covers});
+      required this.pad});
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +70,6 @@ class OnyxView extends StatelessWidget {
                 (
                   name: basenameOf(f),
                   about: switch (library.countUnder(f)) { 1 => '1 notebook', final n => '$n notebooks' },
-                  cover: covers[f],
                   onTap: () => onOpenFolder(f),
                   onMenu: null,
                 ),
@@ -90,7 +86,7 @@ class OnyxView extends StatelessWidget {
             childAspectRatio: 0.72,
           ),
           itemCount: entries.length,
-          itemBuilder: (context, i) => _Notebook(library, entries[i], covers),
+          itemBuilder: (context, i) => _Notebook(library, entries[i]),
         ),
       ),
     ]);
@@ -153,7 +149,7 @@ class _Downloads extends StatelessWidget {
           if (running != null)
             OutlinedButton(onPressed: library.stopping ? null : library.stopDownload, child: const Text('Stop'))
           else if (left.isNotEmpty)
-            FilledButton.icon(
+            OutlinedButton.icon(
               onPressed: library.downloadAll,
               icon: const Icon(Icons.download, size: 19),
               label: Text('Download all, ${_size(left.fold(0, (n, e) => n + e.size))}'),
@@ -165,23 +161,19 @@ class _Downloads extends StatelessWidget {
           padding: const EdgeInsets.only(top: 10),
           child: LinearProgressIndicator(
             value: running.done / running.total,
-            minHeight: 8,
-            borderRadius: BorderRadius.circular(4),
+            minHeight: 4,
+            borderRadius: BorderRadius.circular(2),
           ),
         ),
     ]);
   }
 }
 
-/// A notebook: closed under its cover until it is on this device, then open on
-/// its first page.
+/// A notebook: its first page once it is on this device, a blank one before.
 class _Notebook extends StatelessWidget {
   final OnyxLibrary library;
   final OnyxEntry entry;
-  final Covers covers;
-  const _Notebook(this.library, this.entry, this.covers);
-
-  Cover get cover => covers[parentOf(entry.path)];
+  const _Notebook(this.library, this.entry);
 
   @override
   Widget build(BuildContext context) {
@@ -194,57 +186,38 @@ class _Notebook extends StatelessWidget {
         : entry.modified.year > 1970
             ? _day(entry.modified.toLocal())
             : '';
-    return CoverButton(
-      cover: cover,
+    return Tile(
       label: file == null ? '$name, not on this device' : name,
-      onTap: () => openNotebook(context, library, entry, covers),
-      child: file == null ? _closed(p, name, about) : _open(p, file, name, about),
+      onTap: () => openNotebook(context, library, entry),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(
+          child: file != null
+              ? ColoredBox(color: Colors.white, child: _FirstPage(file))
+              : ColoredBox(
+                  color: p.desk,
+                  child: Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.download, size: 24, color: p.muted),
+                      const SizedBox(height: 4),
+                      Text(_size(entry.size), style: TextStyle(fontSize: 13, color: p.muted)),
+                    ]),
+                  ),
+                ),
+        ),
+        Container(
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: p.border))),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 9),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name, style: titleText(p, size: 15.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (about.isNotEmpty)
+              Text(about,
+                  style: TextStyle(fontSize: 13, height: 1.35, color: p.muted),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis),
+          ]),
+        ),
+      ]),
     );
-  }
-
-  Widget _closed(Palette p, String name, String about) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 26, 16, 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          CoverLabel(name, about: about),
-          const Spacer(),
-          Align(
-            // Away from the floating button.
-            alignment: Alignment.bottomLeft,
-            child: Container(
-              decoration: BoxDecoration(
-                color: p.label,
-                borderRadius: BorderRadius.circular(20),
-                border: p.flat ? Border.all(color: p.ink) : null,
-              ),
-              padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.download, size: 16, color: p.onLabel),
-                const SizedBox(width: 4),
-                Flexible(
-                    child: Text(_size(entry.size),
-                        maxLines: 1, style: TextStyle(fontSize: 13, height: 1.2, color: p.onLabel))),
-              ]),
-            ),
-          ),
-        ]),
-      );
-
-  Widget _open(Palette p, File file, String name, String about) {
-    final on = cover.onBand(p);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(child: ColoredBox(color: Colors.white, child: _FirstPage(file))),
-      CardBand(
-        cover: cover,
-        below: true,
-        padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(name, style: titleText(p, size: 16, color: on), maxLines: 1, overflow: TextOverflow.ellipsis),
-          if (about.isNotEmpty)
-            Text(about,
-                style: TextStyle(fontSize: 13, height: 1.3, color: on), maxLines: 1, overflow: TextOverflow.ellipsis),
-        ]),
-      ),
-    ]);
   }
 }
 
@@ -284,8 +257,7 @@ class _FirstPage extends StatelessWidget {
 class NotebookPage extends StatefulWidget {
   final OnyxLibrary library;
   final OnyxEntry entry;
-  final Cover cover;
-  const NotebookPage({super.key, required this.library, required this.entry, this.cover = Cover.loose});
+  const NotebookPage({super.key, required this.library, required this.entry});
 
   @override
   State<NotebookPage> createState() => _NotebookPageState();
@@ -324,29 +296,14 @@ class _NotebookPageState extends State<NotebookPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final ground = widget.cover.band(p);
-    final on = widget.cover.onBand(p);
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: ground,
-        foregroundColor: on,
-        systemOverlayStyle: overlay(ground),
-        title: Text(notebookName(widget.entry), style: titleText(p, size: 20, color: on)),
-        bottom: p.flat
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(16),
-                child: Container(
-                  height: 16,
-                  foregroundDecoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: p.ink))),
-                  child: CustomPaint(painter: CoverPaint(widget.cover, p, scale: 0.7), size: Size.infinite),
-                ),
-              )
-            : null,
+        title: Text(notebookName(widget.entry)),
         actions: [
           if (_pages != null)
             Padding(
               padding: const EdgeInsets.only(right: 20),
-              child: Text('${_page ?? 1} of $_pages', style: TextStyle(fontSize: 15, color: on)),
+              child: Text('${_page ?? 1} of $_pages', style: TextStyle(fontSize: 15, color: p.muted)),
             ),
         ],
       ),

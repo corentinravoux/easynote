@@ -9,7 +9,6 @@ import 'package:easynote/onyx/onyx_branch.dart';
 import 'package:easynote/onyx/onyx_library.dart';
 import 'package:easynote/store/local_store.dart';
 import 'package:easynote/sync/fake_remote.dart';
-import 'package:easynote/ui/cover.dart';
 import 'package:easynote/ui/editor/editor_page.dart';
 import 'package:easynote/ui/home_page.dart';
 import 'package:easynote/ui/onyx_page.dart';
@@ -18,8 +17,6 @@ import 'package:easynote/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-final covers = Covers(['flip', 'lya']);
 
 const today = '# Today\n'
     '- Friday 1 May 2026, list for Monday 4 May\n'
@@ -158,7 +155,7 @@ void main() {
 
   testWidgets('desktop editor', (t) async {
     await shot(t, 'desktop-editor-light', desk, Palette.light, Brightness.light,
-        () => EditorPage(controller: c, path: 'flip/growth.md', folder: 'flip', onSettings: () {}, covers: covers));
+        () => EditorPage(controller: c, path: 'flip/growth.md', folder: 'flip', onSettings: () {}));
   });
 
   testWidgets('desktop recent', (t) async {
@@ -183,7 +180,7 @@ void main() {
 
   testWidgets('phone editor', (t) async {
     await shot(t, 'phone-editor-light', phone, Palette.light, Brightness.light,
-        () => EditorPage(controller: c, path: 'lya/p1d.md', folder: 'lya', onSettings: () {}, covers: covers));
+        () => EditorPage(controller: c, path: 'lya/p1d.md', folder: 'lya', onSettings: () {}));
   });
 
   testWidgets('phone home eink', (t) async {
@@ -235,7 +232,7 @@ void main() {
 
   testWidgets('phone editor eink', (t) async {
     await shot(t, 'phone-editor-eink', phone, Palette.eink, Brightness.light,
-        () => EditorPage(controller: c, path: 'lya/p1d.md', folder: 'lya', onSettings: () {}, covers: covers));
+        () => EditorPage(controller: c, path: 'lya/p1d.md', folder: 'lya', onSettings: () {}));
   });
 
   for (final (name, size, p, b) in [
