@@ -78,4 +78,6 @@ flutter {
 
 dependencies {
     implementation("androidx.glance:glance-appwidget:1.2.0")
+    // The version the workmanager plugin uses.
+    implementation("androidx.work:work-runtime:2.11.2")
 }
