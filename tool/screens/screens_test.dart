@@ -42,6 +42,36 @@ const today = '# Today\n'
     '- Reply of the plumber, mid-May\n'
     '- Parcel from the bookshop\n';
 
+const projects = '# Projects\n'
+    '- Friday 1 May 2026\n'
+    '## House\n'
+    '### Garden\n'
+    '- Gate\n'
+    '  - waiting for the painter\n'
+    '  - Next: choose the colour (notebook p. 2 ★)\n'
+    '  - Two quotes received\n'
+    '- Vegetable patch\n'
+    '  - moving, 28 April\n'
+    '  - Next: plant the tomatoes after the last frost\n'
+    '  - Seeds are in the shed\n'
+    '- Pond\n'
+    '  - asleep since October\n'
+    '### Roof\n'
+    '- Insulation\n'
+    '  - moving, 30 April\n'
+    '  - Next: compare the two quotes (notebook p. 3 ★)\n'
+    '### Kitchen\n'
+    '- New table\n'
+    '  - Next: measure the space by the window\n'
+    '- Shelves\n'
+    '## Travel\n'
+    '- Lisbon in the autumn\n'
+    '  - waiting for the dates of the others\n'
+    '- Walk in the Vosges\n'
+    '  - Next: book the hut\n'
+    '## To sort\n'
+    '- Photo album\n';
+
 const sample = {
   'inbox.md': '# Inbox\n- ask about the mock catalogue release\n- [ ] book the room for Thursday\n',
   'reading.md': '# Reading list\n- [x] Kaiser 1987\n- [ ] Hamilton 1998 review\n- [ ] Percival & White 2009\n',
@@ -91,6 +121,11 @@ void main() {
     final remote = FakeRemote({
       for (final e in sample.entries) e.key: utf8.encode(e.value),
       if (withToday) 'today.md': utf8.encode(today),
+      if (withToday)
+        'projects.md': utf8.encode(switch (Platform.environment['EASYNOTE_SAMPLE_PROJECTS']) {
+          final f? => File(f).readAsStringSync(),
+          null => projects,
+        }),
     });
     final store = await LocalStore.open(Directory('${tmp.path}/n'), File('${tmp.path}/s.json'));
     c = AppController(store: store, remoteFactory: () => remote, device: 'laptop');
@@ -203,6 +238,23 @@ void main() {
         c.folder = todayFolder;
         return HomePage(controller: c, notebooks: notebooks, onSettings: () {}, now: DateTime(2026, 5, 4));
       }, withToday: true);
+    });
+  }
+
+  for (final (name, size, p, b) in [
+    ('desktop-projects-light', desk, Palette.light, Brightness.light),
+    ('phone-projects-dark', phone, Palette.dark, Brightness.dark),
+    ('phone-projects-light', phone, Palette.light, Brightness.light),
+    ('tablet-projects-eink', const Size(620, 827), Palette.eink, Brightness.light),
+  ]) {
+    testWidgets(name, (t) async {
+      await shot(t, name, size, p, b, () {
+        c.folder = projectsFolder;
+        return HomePage(controller: c, notebooks: notebooks, onSettings: () {});
+      }, withToday: true, then: () async {
+        await t.tap(find.byIcon(Icons.expand_more).first);
+        await settle(t);
+      });
     });
   }
 

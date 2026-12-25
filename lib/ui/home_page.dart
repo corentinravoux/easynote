@@ -11,6 +11,7 @@ import 'editor/editor_page.dart';
 import 'folder_tree.dart';
 import 'note_grid.dart';
 import 'onyx_page.dart';
+import 'projects_view.dart';
 import 'sync_badge.dart';
 import 'theme.dart';
 import 'today_view.dart';
@@ -304,13 +305,30 @@ class HomePageState extends State<HomePage> {
   /// On narrow screens there is no tree: Today, Notes and Notebooks are tabs.
   bool get _tabs =>
       !_searching &&
-      (c.today != null || _notebooks.isNotEmpty) &&
-      (c.folder == todayFolder || c.folder == onyxFolder || c.folder.isEmpty);
+      (c.today != null || c.projects != null || _notebooks.isNotEmpty) &&
+      (c.folder == todayFolder || c.folder == projectsFolder || c.folder == onyxFolder || c.folder.isEmpty);
+
+  /// Opens the dated notebook that a board made on [day] refers to.
+  void Function(int page)? _pageOpener(DateTime? day) {
+    final source = widget.notebooks?.latestDatedUntil(day);
+    return source == null ? null : (page) => openNotebook(context, widget.notebooks!, source, _covers, page: page);
+  }
 
   List<Widget> _content(BuildContext context, {required double pad}) {
+    if (c.folder == projectsFolder && !_searching) {
+      return [
+        Expanded(
+          child: ProjectsView(
+            board: c.projects!,
+            pad: pad,
+            onEdit: () => openNote(projectsPath),
+            onPage: _pageOpener(c.projects!.made),
+          ),
+        ),
+      ];
+    }
     if (c.folder == todayFolder && !_searching) {
       final last = widget.notebooks?.latestDated;
-      final source = widget.notebooks?.latestDatedUntil(c.today?.made);
       return [
         Expanded(
           child: TodayView(
@@ -320,9 +338,7 @@ class HomePageState extends State<HomePage> {
             onEdit: () => openNote(todayPath),
             notebookDate: last == null ? null : dateInName(last.path),
             onNotebook: last == null ? null : () => openNotebook(context, widget.notebooks!, last, _covers),
-            onPage: source == null
-                ? null
-                : (page) => openNotebook(context, widget.notebooks!, source, _covers, page: page),
+            onPage: _pageOpener(c.today?.made),
           ),
         ),
       ];
@@ -385,6 +401,7 @@ class HomePageState extends State<HomePage> {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(children: [
         if (c.today != null) tab('Today', todayFolder),
+        if (c.projects != null) tab('Projects', projectsFolder),
         tab('Notes', ''),
         if (_notebooks.isNotEmpty) tab('Notebooks', onyxFolder),
       ]),

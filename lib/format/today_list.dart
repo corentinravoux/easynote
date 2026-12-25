@@ -28,6 +28,20 @@ String dayMonth(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 /// `Monday 4 May`
 String weekdayDayMonth(DateTime d) => '${_days[d.weekday - 1]} ${dayMonth(d)}';
 
+final _made = RegExp('(?:(?:${_days.join('|')}) )?(\\d{1,2}) (${_months.join('|')}) (\\d{4})');
+
+/// Which of the first three lines gives the date of a board; -1 when none does.
+int datedLine(Note note) => note.lines
+    .take(3)
+    .toList()
+    .indexWhere((l) => l.kind == ItemKind.bullet && l.indent == 0 && _made.hasMatch(l.text));
+
+/// The date in the text of [datedLine].
+DateTime dateIn(String text) {
+  final m = _made.firstMatch(text)!;
+  return DateTime(int.parse(m[3]!), _months.indexOf(m[2]!) + 1, int.parse(m[1]!));
+}
+
 class TodayEntry {
   /// Position in [Note.lines].
   final int index;
@@ -59,14 +73,12 @@ class TodayList {
 
   TodayList._(this.made, this.day, this.remarks, this.priorities, this.sections);
 
-  static final _made = RegExp('(?:(?:${_days.join('|')}) )?(\\d{1,2}) (${_months.join('|')}) (\\d{4})');
   static final _for = RegExp('^,? *list for (?:(?:${_days.join('|')}) )?(\\d{1,2}) (${_months.join('|')})(?: (\\d{4}))?');
 
   /// Null when [note] is not a dated list, for example a note that merely
   /// happens to be called "Today".
   static TodayList? of(Note note) {
-    final at = note.lines.take(3).toList().indexWhere(
-        (l) => l.kind == ItemKind.bullet && l.indent == 0 && _made.hasMatch(l.text));
+    final at = datedLine(note);
     if (at < 0) return null;
     final text = note.lines[at].text;
     final m = _made.firstMatch(text)!;

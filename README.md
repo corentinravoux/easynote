@@ -108,6 +108,26 @@ Write it by hand, or let a script or a scheduled assistant commit a new one to
 the repository each night. A list that was not renewed says when it was made.
 Without such a note, nothing changes.
 
+## The Projects board
+
+A note `projects.md` with a date in its first lines and at least one `## `
+heading becomes a page of its own: areas, groups inside them, and one box per
+project.
+
+```markdown
+# Projects
+- Friday 1 May 2026
+## House
+### Garden
+- Gate
+  - waiting for the painter
+  - Next: choose the colour (notebook p. 2)
+  - Two quotes received
+```
+
+A line that starts with `moving`, `waiting` or `asleep` gives the state, `Next:`
+the next step. Tap a box to see its other lines; **Edit** opens the note itself.
+
 ## Handwritten notebooks
 
 For an Onyx Boox tablet. easynote reads the pen strokes of its Notes app

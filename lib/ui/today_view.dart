@@ -4,6 +4,7 @@ import '../app/controller.dart';
 import '../format/note.dart';
 import '../format/today_list.dart';
 import 'cover.dart';
+import 'page_line.dart';
 import 'theme.dart';
 
 /// The day's board: numbered priorities on one card, the rest beside or below.
@@ -193,7 +194,7 @@ class _SectionCard extends StatelessWidget {
           color: p.muted, decoration: TextDecoration.lineThrough, decorationColor: p.muted);
     }
     final line = size * 1.4;
-    final linkLast = touch && e.details.isNotEmpty && _pageIn(e.details.last) != null;
+    final linkLast = touch && e.details.isNotEmpty && onPage != null && pageIn(e.details.last) != null;
     final movable = e.line.kind == ItemKind.todo && e.line.indent == 0;
     final row = Padding(
       padding: EdgeInsets.fromLTRB(18.0 + 20 * e.line.indent, numbered ? 12 : 8, movable ? 4 : 18,
@@ -218,8 +219,8 @@ class _SectionCard extends StatelessWidget {
           ),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text.rich(_marked(p, e.line.text.trim(), done), style: style),
-            for (final d in e.details) _detail(p, d, done, touch: touch),
+            Text.rich(marked(p, e.line.text.trim(), done: done), style: style),
+            for (final d in e.details) PageLine(d, done: done, onPage: onPage),
           ]),
         ),
       ]),
@@ -254,45 +255,6 @@ class _SectionCard extends StatelessWidget {
     );
   }
 
-  static final _pageNumber = RegExp(r'\bp\.\s?(\d+)');
-
-  RegExpMatch? _pageIn(String text) => onPage == null ? null : _pageNumber.firstMatch(text);
-
-  /// Why the line is there. When it names a page of the notebook, it opens it.
-  Widget _detail(Palette p, String text, bool done, {required bool touch}) {
-    final style = TextStyle(fontSize: 14.5, height: 1.35, color: p.muted);
-    final page = _pageIn(text);
-    if (page == null) {
-      return Padding(padding: const EdgeInsets.only(top: 3), child: Text.rich(_marked(p, text, done), style: style));
-    }
-    return Semantics(
-      button: true,
-      hint: 'Opens page ${page[1]} of the notebook',
-      child: RingInkWell(
-        ring: p.ink,
-        radius: BorderRadius.circular(corner),
-        onTap: () => onPage!(int.parse(page[1]!)),
-        child: Container(
-          width: double.infinity,
-          padding: EdgeInsets.only(top: touch ? 6 : 3, bottom: touch ? 14 : 0),
-          child: Text.rich(
-            TextSpan(children: [
-              _marked(p, text, done),
-              WidgetSpan(
-                alignment: PlaceholderAlignment.middle,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 6),
-                  child: Icon(Icons.auto_stories_outlined, size: 16, color: p.ink),
-                ),
-              ),
-            ]),
-            style: style,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _marker(Palette p, ItemKind kind) => switch (kind) {
         ItemKind.bullet => Container(
             width: 5, height: 5, decoration: BoxDecoration(color: p.ink, shape: BoxShape.circle)),
@@ -307,28 +269,6 @@ class _SectionCard extends StatelessWidget {
             child: kind == ItemKind.done ? Icon(Icons.check, size: 14, color: p.card) : null,
           ),
       };
-
-  /// A page number stays on the line of its "p.".
-  static final _page = RegExp(r'\bp\. (?=\d)');
-  static final _starred = RegExp(r'\(([^()]*?)\s*★\s*\)');
-
-  /// `★` stands for the highlighter of the notebook: on a whole line, or on the
-  /// page number it stands beside.
-  static TextSpan _marked(Palette p, String text, bool done) {
-    text = text.replaceAll(_page, 'p.\u00a0');
-    final style = done ? null : TextStyle(backgroundColor: p.stroke, color: p.flat ? p.ink : p.onMarker);
-    TextSpan plain(String s) => TextSpan(text: s.replaceAll('★', '').trimRight());
-    if (text.startsWith('★')) {
-      return TextSpan(text: text.replaceAll('★', '').trim(), style: style, semanticsLabel: 'highlighted: ${text.replaceAll('★', '').trim()}');
-    }
-    final m = _starred.firstMatch(text);
-    if (m == null) return plain(text);
-    return TextSpan(children: [
-      TextSpan(text: text.substring(0, m.start)),
-      TextSpan(text: '\u00a0${m[1]}\u00a0', style: style, semanticsLabel: '${m[1]}, highlighted'),
-      plain(text.substring(m.end)),
-    ]);
-  }
 }
 
 /// The last row of a section: type a line, Enter adds it.

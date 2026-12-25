@@ -94,6 +94,14 @@ class _FolderTreeState extends State<FolderTree> {
             selected: selected == todayFolder,
             onTap: () => widget.onSelect(todayFolder),
           ),
+        if (c.projects != null)
+          _TreeRow(
+            label: 'Projects',
+            icon: Icons.account_tree_outlined,
+            depth: 0,
+            selected: selected == projectsFolder,
+            onTap: () => widget.onSelect(projectsFolder),
+          ),
         _TreeRow(
           label: 'Recent',
           icon: Icons.history,

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../format/note.dart';
 import '../format/slug.dart';
+import '../format/projects_board.dart';
 import '../format/today_list.dart';
 import '../store/local_store.dart';
 import '../store/paths.dart';
@@ -16,16 +17,23 @@ const recentFolder = '@recent';
 /// Virtual folder showing [todayPath] as a board.
 const todayFolder = '@today';
 
+/// Virtual folder showing [projectsPath] as a board.
+const projectsFolder = '@projects';
+
 /// Virtual folder listing the handwritten notebooks. Their own folders are
 /// below it: `@onyx/Work/2026`.
 const onyxFolder = '@onyx';
 
 bool inNotebooks(String folder) => folder == onyxFolder || isUnder(folder, onyxFolder);
 
-bool isVirtual(String folder) => folder == recentFolder || folder == todayFolder || inNotebooks(folder);
+bool isVirtual(String folder) =>
+    folder == recentFolder || folder == todayFolder || folder == projectsFolder || inNotebooks(folder);
 
 /// The dated to-do list, an ordinary note at the top level.
 const todayPath = 'today.md';
+
+/// The map of the current projects; a dated note with headings.
+const projectsPath = 'projects.md';
 
 class NoteSummary {
   final String path;
@@ -92,6 +100,11 @@ class AppController extends ChangeNotifier {
   /// The board, or null when there is no dated list.
   TodayList? get today => _today;
 
+  ProjectsBoard? _projects;
+
+  /// The map of the projects, or null when there is none.
+  ProjectsBoard? get projects => _projects;
+
   /// Where the app opens, and where Back ends.
   String get homeFolder => _today != null ? todayFolder : '';
 
@@ -144,7 +157,9 @@ class AppController extends ChangeNotifier {
       ];
     }
     return _sorted(_notes.values.where((n) =>
-        n.folder == _folder && !(n.path == todayPath && _today != null)));
+        n.folder == _folder &&
+        !(n.path == todayPath && _today != null) &&
+        !(n.path == projectsPath && _projects != null)));
   }
 
   List<NoteSummary> recent({int limit = 10}) => [
@@ -164,13 +179,14 @@ class AppController extends ChangeNotifier {
   Future<void> reload() async {
     _notes.clear();
     _today = null;
+    _projects = null;
     for (final p in await store.notePaths()) {
       final text = await store.readNote(p);
       if (text != null) _index(p, parseNote(text));
     }
     _folders = await store.folders();
-    if (_folder == todayFolder ? _today == null
-        : !isVirtual(_folder) && _folder.isNotEmpty && !_folders.contains(_folder)) {
+    if (_boardGone ||
+        !isVirtual(_folder) && _folder.isNotEmpty && !_folders.contains(_folder)) {
       _folder = '';
     }
     notifyListeners();
@@ -179,7 +195,12 @@ class AppController extends ChangeNotifier {
   void _index(String path, Note note) {
     _notes[path] = NoteSummary(path, note);
     if (path == todayPath) _today = TodayList.of(note);
+    if (path == projectsPath) _projects = ProjectsBoard.of(note);
   }
+
+  /// The board on screen is an ordinary note again, or was deleted.
+  bool get _boardGone =>
+      _folder == todayFolder && _today == null || _folder == projectsFolder && _projects == null;
 
   Future<void> _ticks = Future.value();
 
@@ -334,7 +355,7 @@ class AppController extends ChangeNotifier {
         return saveNote(path, note, push: push, basedOn: basedOn ?? onDisk);
       }
       _index(target, note);
-      if (_folder == todayFolder && _today == null) _folder = '';
+      if (_boardGone) _folder = '';
     }
     store.touch(target);
     await store.saveState();

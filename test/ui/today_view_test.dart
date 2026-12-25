@@ -138,6 +138,24 @@ void main() {
     expect(find.text('Inbox'), findsOneWidget);
   });
 
+  testWidgets('projects: a page of their own, with every line of the note', (t) async {
+    await open(t, {
+      'today.md': list,
+      'projects.md': '# Projects\n- Friday 1 May 2026\n- a remark\n## House\nby hand\n### Garden\n- Gate\n'
+          '  - waiting for the painter\n  - Next: choose the colour\n  - two quotes\n- Pond\n## Travel\n- Lisbon\n',
+    });
+    await t.tap(find.text('Projects'));
+    await t.pump();
+    for (final s in ['a remark', 'House', 'by hand', 'Garden', 'Gate', 'Next: choose the colour', 'Pond', 'Travel', 'Lisbon']) {
+      expect(find.text(s), findsOneWidget, reason: s);
+    }
+    expect(find.textContaining('Waiting for the painter'), findsOneWidget);
+    expect(find.text('two quotes'), findsNothing);
+    await t.tap(find.text('Gate'));
+    await t.pump();
+    expect(find.text('two quotes'), findsOneWidget);
+  });
+
   testWidgets('phone: Today and Notes are tabs', (t) async {
     await open(t, {'today.md': list, 'inbox.md': '# Inbox\n- a\n'}, width: 400);
     expect(find.text('Renew the train card'), findsOneWidget);
