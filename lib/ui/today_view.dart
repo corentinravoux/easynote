@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../app/controller.dart';
 import '../format/note.dart';
 import '../format/today_list.dart';
-import 'cover.dart';
 import 'page_line.dart';
 import 'theme.dart';
 
@@ -89,7 +88,7 @@ class TodayView extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(weekdayDayMonth(list.day),
-                style: titleText(p, size: compact ? 34 : 44, weight: 800).copyWith(height: 1.1)),
+                style: titleText(p, size: compact ? 28 : 32).copyWith(height: 1.1)),
           ),
           if (old)
             Padding(
@@ -147,23 +146,21 @@ class _SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final on = Cover.loose.onBand(p);
     var n = 0;
     return Material(
       color: p.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(corner),
-        side: p.flat ? BorderSide(color: p.border) : BorderSide.none,
+        side: BorderSide(color: p.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        CardBand(
-          cover: Cover.loose,
-          padding: const EdgeInsets.fromLTRB(18, 11, 18, 12),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
           child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-            Expanded(child: Text(section.title ?? 'Priorities', style: titleText(p, size: numbered ? 22 : 18, color: on))),
+            Expanded(child: Text(section.title ?? 'Priorities', style: titleText(p, size: numbered ? 20 : 17))),
             if (section.todoCount > 0)
-              Text('${section.doneCount} of ${section.todoCount} done', style: TextStyle(fontSize: 14, color: on)),
+              Text('${section.doneCount} of ${section.todoCount} done', style: TextStyle(fontSize: 14, color: p.muted)),
           ]),
         ),
         const SizedBox(height: 4),
@@ -178,7 +175,7 @@ class _SectionCard extends StatelessWidget {
         ],
         if (onAdd != null) ...[
           Container(height: 1, margin: const EdgeInsets.symmetric(horizontal: 18), color: p.rule),
-          _AddLine(numbered ? 'Add to today' : 'Add to ${section.title}', left: numbered ? 54 : 18, onAdd: onAdd!),
+          _AddLine(numbered ? 'Add to today' : 'Add to ${section.title}', left: numbered ? 46 : 18, onAdd: onAdd!),
         ] else
           const SizedBox(height: 4),
       ]),
@@ -203,12 +200,12 @@ class _SectionCard extends StatelessWidget {
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (number != null)
           SizedBox(
-            width: 36,
+            width: 28,
             height: line,
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text('$number',
-                  style: titleText(p, size: 28, weight: 800, color: done ? p.muted : p.ink).copyWith(height: 1)),
+                  style: titleText(p, size: 19, color: p.muted).copyWith(height: 1)),
             ),
           ),
         if (e.line.kind != ItemKind.plain)

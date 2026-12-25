@@ -199,12 +199,12 @@ class _SettingsPageState extends State<SettingsPage> {
           decoration: BoxDecoration(
             color: p.card,
             borderRadius: BorderRadius.circular(corner),
-            border: p.flat ? Border.all(color: p.border) : null,
+            border: Border.all(color: p.border),
           ),
           child: Material(
             type: MaterialType.transparency,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: titleText(p, size: 22)),
+              Text(title, style: titleText(p, size: 19)),
               const SizedBox(height: 14),
               ...children,
             ]),
@@ -219,7 +219,6 @@ class _SettingsPageState extends State<SettingsPage> {
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton(
               onPressed: _save,
-              style: FilledButton.styleFrom(backgroundColor: p.marker, foregroundColor: p.onMarker),
               child: const Text('Save settings'),
             ),
           ),

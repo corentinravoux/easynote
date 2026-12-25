@@ -57,7 +57,7 @@ final _starred = RegExp(r'\(([^()]*?)\s*★\s*\)');
 /// page number it stands beside.
 TextSpan marked(Palette p, String text, {bool done = false}) {
   text = text.replaceAll(_page, 'p.\u00a0');
-  final style = done ? null : TextStyle(backgroundColor: p.stroke, color: p.flat ? p.ink : p.onMarker);
+  final style = done ? null : TextStyle(backgroundColor: p.stroke, color: p.ink);
   TextSpan plain(String s) => TextSpan(text: s.replaceAll('★', '').trimRight());
   if (text.startsWith('★')) {
     final t = text.replaceAll('★', '').trim();

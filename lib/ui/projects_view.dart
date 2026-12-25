@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../format/projects_board.dart';
 import '../format/today_list.dart';
-import 'cover.dart';
 import 'page_line.dart';
 import 'theme.dart';
 
@@ -60,7 +59,7 @@ class _ProjectsViewState extends State<ProjectsView> {
   Widget _header(Palette p, {required bool compact}) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Projects', style: titleText(p, size: compact ? 34 : 44, weight: 800).copyWith(height: 1.1)),
+            Text('Projects', style: titleText(p, size: compact ? 28 : 32).copyWith(height: 1.1)),
             for (final r in ['As of ${dayMonth(widget.board.made)}', ...widget.board.remarks])
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -93,15 +92,14 @@ class _ProjectsViewState extends State<ProjectsView> {
       color: p.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(corner),
-        side: p.flat ? BorderSide(color: p.border) : BorderSide.none,
+        side: BorderSide(color: p.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (area.title != null)
-          CardBand(
-            cover: Cover.loose,
-            padding: const EdgeInsets.fromLTRB(18, 11, 18, 12),
-            child: Text(area.title!, style: titleText(p, size: 22, color: Cover.loose.onBand(p))),
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset + 2, 14, 18, 0),
+            child: Text(area.title!, style: titleText(p, size: 20)),
           ),
         Padding(
           padding: EdgeInsets.all(inset),
@@ -134,7 +132,7 @@ class _ProjectsViewState extends State<ProjectsView> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(2, 0, 2, 8),
-        child: Text(g.title!, style: titleText(p, size: 18)),
+        child: Text(g.title!, style: titleText(p, size: 16)),
       ),
       boxes,
     ]);
@@ -154,7 +152,7 @@ class _ProjectsViewState extends State<ProjectsView> {
         child: Container(
           constraints: BoxConstraints(minHeight: context.touch ? 48 : 0),
           decoration: BoxDecoration(
-            border: Border.all(color: p.flat ? p.ink : p.border),
+            border: Border.all(color: p.border),
             borderRadius: BorderRadius.circular(corner),
           ),
           padding: const EdgeInsets.fromLTRB(14, 10, 8, 12),

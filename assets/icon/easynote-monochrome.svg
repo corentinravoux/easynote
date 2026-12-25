@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><g transform="translate(512 512) scale(0.74) translate(-512 -512)">
-  <g transform="rotate(-7 512 512)">
-    <rect x="262" y="186" width="500" height="652" rx="46" fill="#000" fill-opacity="0.45"/>
-    <path fill="#000" fill-rule="evenodd" d="M346 292 H678 a20 20 0 0 1 20 20 V522 a20 20 0 0 1 -20 20
-      H346 a20 20 0 0 1 -20 -20 V312 a20 20 0 0 1 20 -20 Z M378 361 V387 H604 V361 Z M378 465 V483 H646 V465 Z"/>
-  </g></g>
+  <rect x="272" y="212" width="480" height="600" rx="40" fill="#000" fill-opacity="0.3"/>
+  <path d="M346 330 H590" stroke="#000" stroke-width="42" stroke-linecap="round"/>
+  <path d="M346 484 l34 34 l62 -74" fill="none" stroke="#000" stroke-width="34"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M508 490 H676 M346 610 H676 M346 710 H560" stroke="#000" stroke-width="30" stroke-linecap="round"/></g>
 </svg>

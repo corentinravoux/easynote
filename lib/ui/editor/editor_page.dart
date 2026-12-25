@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import '../../app/controller.dart';
 import '../../format/note.dart';
 import '../../store/paths.dart';
-import '../cover.dart';
 import '../dialogs.dart';
 import '../sync_badge.dart';
 import '../theme.dart';
@@ -24,7 +23,6 @@ class EditorPage extends StatefulWidget {
   /// Folder a new note is created in.
   final String folder;
   final VoidCallback onSettings;
-  final Covers covers;
 
   const EditorPage({
     super.key,
@@ -32,7 +30,6 @@ class EditorPage extends StatefulWidget {
     required this.path,
     required this.folder,
     required this.onSettings,
-    required this.covers,
   });
 
   @override
@@ -257,7 +254,7 @@ class _EditorPageState extends State<EditorPage> {
   Future<void> _moveTo() async {
     final path = _path;
     if (path == null) return;
-    final dest = await pickFolder(context, folders: c.allFolders, current: parentOf(path), covers: widget.covers);
+    final dest = await pickFolder(context, folders: c.allFolders, current: parentOf(path));
     if (dest == null) return;
     await _save(push: false);
     final to = await c.moveNote(path, dest);
@@ -316,15 +313,11 @@ class _EditorPageState extends State<EditorPage> {
 
   String get _folder => _path != null ? parentOf(_path!) : widget.folder;
 
-  Cover get _cover => widget.covers[_folder];
-
   PreferredSizeWidget _bar(Palette p, bool narrow) {
-    // On a phone the bar and the title are one cover.
-    final ground = narrow ? _cover.band(p) : p.rail;
-    final on = narrow ? _cover.onBand(p) : p.onRail;
+    // On a phone the bar and the note are one sheet.
+    final ground = narrow ? p.card : p.desk;
     return AppBar(
       backgroundColor: ground,
-      foregroundColor: on,
       systemOverlayStyle: overlay(ground),
       titleSpacing: 0,
       leading: IconButton(
@@ -334,7 +327,7 @@ class _EditorPageState extends State<EditorPage> {
       ),
       title: Text(
         _folder.isEmpty || _folder == recentFolder ? 'Notes' : _folder.replaceAll('/', ' / '),
-        style: TextStyle(fontFamily: sans, fontSize: 15, color: on),
+        style: TextStyle(fontFamily: sans, fontSize: 15, color: p.muted),
       ),
       actions: [
         ListenableBuilder(
@@ -342,7 +335,6 @@ class _EditorPageState extends State<EditorPage> {
           builder: (_, _) => SyncBadge(
             status: c.status,
             compact: narrow,
-            on: narrow ? on : null,
             onSync: _flush,
             onSettings: widget.onSettings,
           ),
@@ -422,10 +414,9 @@ class _EditorPageState extends State<EditorPage> {
 
   Widget _card(Palette p, bool narrow) {
     final hpad = narrow ? 16.0 : 32.0;
-    final on = _cover.onBand(p);
-    final title = titleText(p, size: narrow ? 26 : 32, color: on);
+    final title = titleText(p, size: narrow ? 24 : 28);
     return ListView(
-      padding: EdgeInsets.fromLTRB(narrow ? 0 : 24, narrow ? 0 : 24, narrow ? 0 : 24, 48),
+      padding: EdgeInsets.fromLTRB(narrow ? 0 : 24, narrow ? 0 : 8, narrow ? 0 : 24, 48),
       children: [
         Center(
           child: ConstrainedBox(
@@ -438,33 +429,25 @@ class _EditorPageState extends State<EditorPage> {
               ),
               foregroundDecoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(narrow ? 0 : corner),
-                border: narrow || !p.flat ? null : Border.all(color: p.border),
+                border: narrow ? null : Border.all(color: p.border),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                CardBand(
-                  cover: _cover,
-                  padding: EdgeInsets.fromLTRB(hpad, narrow ? 6 : 22, hpad, narrow ? 16 : 20),
-                  child: TextSelectionTheme(
-                    data: TextSelectionThemeData(
-                      cursorColor: on,
-                      selectionColor: on.withValues(alpha: 0.3),
-                      selectionHandleColor: on,
-                    ),
-                    child: TextField(
-                      controller: _title,
-                      focusNode: _titleFocus,
-                      style: title,
-                      maxLines: null,
-                      textInputAction: TextInputAction.next,
-                      textCapitalization: TextCapitalization.sentences,
-                      onChanged: (_) => _changed(),
-                      onEditingComplete: () => _focusRow(0, end: false),
-                      decoration: bareField(hint: 'Title', hintStyle: title.copyWith(color: on.withValues(alpha: 0.75))),
-                    ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(hpad, narrow ? 6 : 28, hpad, 6),
+                  child: TextField(
+                    controller: _title,
+                    focusNode: _titleFocus,
+                    style: title,
+                    maxLines: null,
+                    textInputAction: TextInputAction.next,
+                    textCapitalization: TextCapitalization.sentences,
+                    onChanged: (_) => _changed(),
+                    onEditingComplete: () => _focusRow(0, end: false),
+                    decoration: bareField(hint: 'Title', hintStyle: title.copyWith(color: p.muted)),
                   ),
                 ),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(hpad - 8, 16, hpad, 24 + lineHeight * 3),
+                  padding: EdgeInsets.fromLTRB(hpad - 8, 8, hpad, 24 + lineHeight * 3),
                   child: Column(children: [
                       for (var i = 0; i < _rows.length; i++)
                         ItemRow(

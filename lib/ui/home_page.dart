@@ -5,7 +5,6 @@ import '../app/controller.dart';
 import '../onyx/onyx_branch.dart';
 import '../onyx/onyx_library.dart';
 import '../store/paths.dart';
-import 'cover.dart';
 import 'dialogs.dart';
 import 'editor/editor_page.dart';
 import 'folder_tree.dart';
@@ -55,7 +54,6 @@ class HomePageState extends State<HomePage> {
         path: path,
         folder: folder ?? _targetFolder,
         onSettings: widget.onSettings,
-        covers: _covers,
       ),
     ));
   }
@@ -103,7 +101,7 @@ class HomePageState extends State<HomePage> {
         }
       case 'move':
         final dest = await pickFolder(context,
-            folders: c.allFolders, covers: _covers, current: parentOf(folder), exclude: {folder}, title: 'Move folder to');
+            folders: c.allFolders, current: parentOf(folder), exclude: {folder}, title: 'Move folder to');
         if (dest != null && dest != parentOf(folder)) {
           await _guard(() => c.moveFolder(folder, joinPath(dest, basenameOf(folder))));
         }
@@ -186,20 +184,20 @@ class HomePageState extends State<HomePage> {
             onFolderMenu: (f) => _folderMenu(f, null),
             onNewFolder: _newFolder,
             notebooks: _notebooks.length,
-            covers: _covers,
             footer: Padding(
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
               child: Row(children: [
                 Expanded(child: Align(alignment: Alignment.centerLeft, child: _badge())),
                 IconButton(
                   tooltip: 'Settings',
-                  icon: Icon(Icons.settings_outlined, color: p.railMuted),
+                  icon: Icon(Icons.settings_outlined, color: p.muted),
                   onPressed: widget.onSettings,
                 ),
               ]),
             ),
           ),
         ),
+        VerticalDivider(width: 1, color: p.border),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
@@ -270,7 +268,7 @@ class HomePageState extends State<HomePage> {
                       _badge(compact: true),
                       PopupMenuButton<String>(
                         tooltip: 'More',
-                        icon: Icon(Icons.more_vert, color: p.onRail),
+                        icon: Icon(Icons.more_vert, color: p.ink),
                         onSelected: (v) => switch (v) {
                           'recent' => _select(recentFolder),
                           'folder' => _newFolder(),
@@ -285,7 +283,7 @@ class HomePageState extends State<HomePage> {
                       ),
                     ]),
                   ),
-                  if (_tabs) _topTabs(p),
+                  _tabs ? _topTabs(p) : Divider(color: p.border),
                 ]),
               ),
             ),
@@ -295,8 +293,6 @@ class HomePageState extends State<HomePage> {
       ),
     );
   }
-
-  Covers get _covers => Covers([...c.childFolders(''), ...?widget.notebooks?.foldersIn('')]);
 
   bool get _searching => c.query.trim().isNotEmpty;
 
@@ -311,7 +307,7 @@ class HomePageState extends State<HomePage> {
   /// Opens the dated notebook that a board made on [day] refers to.
   void Function(int page)? _pageOpener(DateTime? day) {
     final source = widget.notebooks?.latestDatedUntil(day);
-    return source == null ? null : (page) => openNotebook(context, widget.notebooks!, source, _covers, page: page);
+    return source == null ? null : (page) => openNotebook(context, widget.notebooks!, source, page: page);
   }
 
   List<Widget> _content(BuildContext context, {required double pad}) {
@@ -337,7 +333,7 @@ class HomePageState extends State<HomePage> {
             pad: pad,
             onEdit: () => openNote(todayPath),
             notebookDate: last == null ? null : dateInName(last.path),
-            onNotebook: last == null ? null : () => openNotebook(context, widget.notebooks!, last, _covers),
+            onNotebook: last == null ? null : () => openNotebook(context, widget.notebooks!, last),
             onPage: _pageOpener(c.today?.made),
           ),
         ),
@@ -354,7 +350,6 @@ class HomePageState extends State<HomePage> {
                   folder: c.folder == onyxFolder ? '' : c.folder.substring(onyxFolder.length + 1),
                   onOpenFolder: (f) => _select(joinPath(onyxFolder, f)),
                   pad: pad,
-                  covers: _covers,
                 ),
         ),
       ];
@@ -369,47 +364,39 @@ class HomePageState extends State<HomePage> {
   Widget _topTabs(Palette p) {
     Widget tab(String label, String folder) {
       final on = c.folder == folder;
-      const shape = BorderRadius.vertical(top: Radius.circular(corner));
       return Expanded(
         child: Semantics(
           selected: on,
           button: true,
-          child: Material(
-            color: on ? p.marker : p.rail,
-            borderRadius: shape,
-            child: InkWell(
-              borderRadius: shape,
-              onTap: () => _select(folder),
-              child: SizedBox(
-                height: 48,
-                child: Center(
-                  child: Text(label,
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: on ? p.onMarker : p.onRail,
-                        fontWeight: on ? FontWeight.w700 : FontWeight.w400,
-                      )),
-                ),
+          child: InkWell(
+            onTap: () => _select(folder),
+            child: Container(
+              height: 48,
+              alignment: Alignment.center,
+              foregroundDecoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: on ? p.ink : p.border, width: on ? (p.flat ? 4 : 2.5) : 1)),
               ),
+              child: Text(label,
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: on ? p.ink : p.muted,
+                    fontWeight: on ? FontWeight.w700 : FontWeight.w400,
+                  )),
             ),
           ),
         ),
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(children: [
-        if (c.today != null) tab('Today', todayFolder),
-        if (c.projects != null) tab('Projects', projectsFolder),
-        tab('Notes', ''),
-        if (_notebooks.isNotEmpty) tab('Notebooks', onyxFolder),
-      ]),
-    );
+    return Row(children: [
+      if (c.today != null) tab('Today', todayFolder),
+      if (c.projects != null) tab('Projects', projectsFolder),
+      tab('Notes', ''),
+      if (_notebooks.isNotEmpty) tab('Notebooks', onyxFolder),
+    ]);
   }
 
-  /// The current folder's name: large, or on the label of its cover, with the
-  /// folders above it.
+  /// The current folder's name, under the folders above it.
   Widget _heading(Palette p, {required double pad}) {
     final crumbs = <(String, String)>[];
     String title;
@@ -440,60 +427,41 @@ class HomePageState extends State<HomePage> {
       return Padding(
         padding: EdgeInsets.fromLTRB(pad, 10, pad, 0),
         child: Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 14, children: [
-          Text(title, style: titleText(p, size: pad < 24 ? 34 : 44, weight: 800).copyWith(height: 1.1)),
+          Text(title, style: titleText(p, size: pad < 24 ? 28 : 32)),
           if (sub != null)
             Padding(
-              padding: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.only(bottom: 4),
               child: Text(sub, style: TextStyle(fontSize: 15, color: p.muted)),
             ),
         ]),
       );
     }
-    final books = inNotebooks(c.folder);
-    final cover = _covers[books ? c.folder.substring(onyxFolder.length + 1) : c.folder];
-    return CustomPaint(
-      painter: CoverPaint(cover, p),
-      child: Container(
-        padding: EdgeInsets.fromLTRB(pad, pad < 24 ? 14 : 22, pad, pad < 24 ? 14 : 22),
-        foregroundDecoration: p.flat ? BoxDecoration(border: Border(bottom: BorderSide(color: p.ink))) : null,
-        alignment: Alignment.centerLeft,
-        child: Container(
-          constraints: const BoxConstraints(minWidth: 220),
-          decoration: BoxDecoration(
-            color: p.label,
-            borderRadius: BorderRadius.circular(3),
-            border: p.flat ? Border.all(color: p.ink) : null,
-          ),
-          padding: const EdgeInsets.fromLTRB(12, 4, 18, 9),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-              for (final (label, path) in crumbs) ...[
-                Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    onTap: () => _select(path),
-                    borderRadius: BorderRadius.circular(corner),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: context.touch ? 14 : 7, horizontal: 4),
-                      child: Text(label,
-                          style: TextStyle(
-                              fontSize: 14.5,
-                              color: p.labelMuted,
-                              decoration: TextDecoration.underline,
-                              decorationColor: p.labelMuted)),
-                    ),
-                  ),
-                ),
-                Text('/', style: TextStyle(fontSize: 14.5, color: p.labelMuted)),
-              ],
-            ]),
-            Padding(
-              padding: const EdgeInsets.only(left: 4),
-              child: Text(title, style: titleText(p, size: pad < 24 ? 26 : 34, weight: 800, color: p.onLabel).copyWith(height: 1.1)),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(pad - 4, context.touch ? 0 : 4, pad, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+          for (final (label, path) in crumbs) ...[
+            InkWell(
+              onTap: () => _select(path),
+              borderRadius: BorderRadius.circular(corner),
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: context.touch ? 14 : 5, horizontal: 4),
+                child: Text(label,
+                    style: TextStyle(
+                        fontSize: 14.5,
+                        color: p.muted,
+                        decoration: TextDecoration.underline,
+                        decorationColor: p.muted)),
+              ),
             ),
-          ]),
+            Text('/', style: TextStyle(fontSize: 14.5, color: p.muted)),
+          ],
+        ]),
+        Padding(
+          padding: const EdgeInsets.only(left: 4),
+          child: Text(title, style: titleText(p, size: pad < 24 ? 28 : 32)),
         ),
-      ),
+      ]),
     );
   }
 
@@ -510,7 +478,6 @@ class HomePageState extends State<HomePage> {
     }
     return NoteGrid(
       controller: c,
-      covers: _covers,
       pad: pad,
       folders: c.subfolders,
       notes: c.notes,

@@ -1,7 +1,7 @@
 """Draw the easynote logo and export every icon the app needs.
 
-The logo: an exercise book covered in striped blue paper, with a white label
-and a stroke of yellow highlighter, on a violet tile. SVG masters are written
+The logo: a white sheet with a title, a ticked box and two lines, on a slate
+tile. SVG masters are written
 to assets/icon/, PNGs are rendered with CairoSVG.
 
     uv run --no-project --with cairosvg tool/make_icons.py
@@ -14,38 +14,27 @@ ROOT = Path(__file__).resolve().parent.parent
 ICON = ROOT / "assets/icon"
 RES = ROOT / "android/app/src/main/res"
 
-TILE, BLUE, STRIPE, LABEL, MARKER, INK = "#25285A", "#2F5BD0", "#6F90E8", "#FFFFFF", "#FFE45C", "#1B1C3A"
-TURN = 'transform="rotate(-7 512 512)"'
+TILE, SHEET, INK, LINE = "#2E3A4D", "#FFFFFF", "#1F242C", "#B4BCC8"
 
 
-def stripes(color: str) -> str:
-    lines = "".join(f'<path d="M{x} 840 L{x + 660} 180"/>' for x in range(-400, 900, 104))
-    return (f'<clipPath id="book"><rect x="262" y="186" width="500" height="652" rx="46"/></clipPath>'
-            f'<g clip-path="url(#book)" stroke="{color}" stroke-width="40">{lines}</g>')
-
-
-def book() -> str:
-    """The book, drawn in a 1024 box centred on (512, 512)."""
+def sheet() -> str:
+    """The sheet, drawn in a 1024 box centred on (512, 512)."""
     return f"""
-  <g {TURN}>
-    <rect x="262" y="186" width="500" height="652" rx="46" fill="{BLUE}"/>
-    {stripes(STRIPE)}
-    <rect x="326" y="292" width="372" height="250" rx="20" fill="{LABEL}"/>
-    <rect x="364" y="338" width="250" height="72" rx="10" fill="{MARKER}"/>
-    <path d="M378 374 H590" stroke="{INK}" stroke-width="26" stroke-linecap="round"/>
-    <path d="M378 474 H646" stroke="{INK}" stroke-width="18" stroke-linecap="round"/>
-  </g>"""
+  <rect x="272" y="212" width="480" height="600" rx="40" fill="{SHEET}"/>
+  <path d="M346 330 H590" stroke="{INK}" stroke-width="42" stroke-linecap="round"/>
+  <path d="M346 484 l34 34 l62 -74" fill="none" stroke="{INK}" stroke-width="34"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M508 490 H676 M346 610 H676 M346 710 H560" stroke="{LINE}" stroke-width="30" stroke-linecap="round"/>"""
 
 
-def mono_book() -> str:
-    """Single-colour version for Android themed icons: a light cover, a full
-    label with its lines cut out."""
-    return f"""
-  <g {TURN}>
-    <rect x="262" y="186" width="500" height="652" rx="46" fill="#000" fill-opacity="0.45"/>
-    <path fill="#000" fill-rule="evenodd" d="M346 292 H678 a20 20 0 0 1 20 20 V522 a20 20 0 0 1 -20 20
-      H346 a20 20 0 0 1 -20 -20 V312 a20 20 0 0 1 20 -20 Z M378 361 V387 H604 V361 Z M378 465 V483 H646 V465 Z"/>
-  </g>"""
+def mono_sheet() -> str:
+    """Single-colour version for Android themed icons."""
+    return """
+  <rect x="272" y="212" width="480" height="600" rx="40" fill="#000" fill-opacity="0.3"/>
+  <path d="M346 330 H590" stroke="#000" stroke-width="42" stroke-linecap="round"/>
+  <path d="M346 484 l34 34 l62 -74" fill="none" stroke="#000" stroke-width="34"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M508 490 H676 M346 610 H676 M346 710 H560" stroke="#000" stroke-width="30" stroke-linecap="round"/>"""
 
 
 def svg(body: str, background: bool) -> str:
@@ -67,13 +56,13 @@ def export(src: Path, out: Path, px: int) -> None:
 def main() -> None:
     ICON.mkdir(parents=True, exist_ok=True)
     full = ICON / "easynote.svg"
-    full.write_text(svg(book(), background=True))
+    full.write_text(svg(sheet(), background=True))
     # Adaptive-icon layers: the launcher keeps the central 72 of 108 dp and
-    # may mask it to a circle, so the book shrinks to stay inside.
+    # may mask it to a circle, so the sheet shrinks to stay inside.
     fg = ICON / "easynote-foreground.svg"
-    fg.write_text(svg(scaled(book(), 0.74), background=False))
+    fg.write_text(svg(scaled(sheet(), 0.74), background=False))
     mono = ICON / "easynote-monochrome.svg"
-    mono.write_text(svg(scaled(mono_book(), 0.74), background=False))
+    mono.write_text(svg(scaled(mono_sheet(), 0.74), background=False))
 
     export(full, ICON / "easynote.png", 512)
     for name, px in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}.items():

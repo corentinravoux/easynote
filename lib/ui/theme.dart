@@ -1,21 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// The easynote look: French school stationery.
-///
-/// Every folder is a covered exercise book (see cover.dart), the shell is deep
-/// violet ink, and highlighter yellow marks what is selected or important.
+/// The easynote look: white sheets on light grey, dark ink, and one pale yellow
+/// for highlighted words.
 @immutable
 class Palette extends ThemeExtension<Palette> {
   /// Background behind the cards.
   final Color desk;
   final Color card;
   final Color ink;
-
-  /// Paper label on a cover, pale in every theme.
-  final Color label;
-  final Color onLabel;
-  final Color labelMuted;
 
   /// Secondary text: previews, counts, done items.
   final Color muted;
@@ -27,22 +20,19 @@ class Palette extends ThemeExtension<Palette> {
   final Color accent;
   final Color border;
 
-  /// Hovered rows, selected text.
+  /// Selected text, tracks.
   final Color highlight;
 
-  /// The shell: side bar, header, app bars.
+  /// Side bar, header, app bars.
   final Color rail;
-  final Color onRail;
-  final Color railMuted;
 
-  /// Highlighter: the selected row or tab.
+  /// The selected row.
   final Color marker;
   final Color onMarker;
 
   /// Highlighter behind words.
   final Color stroke;
 
-  /// Buttons, and the cover of what is in no folder.
   final Color action;
   final Color onAction;
 
@@ -53,17 +43,12 @@ class Palette extends ThemeExtension<Palette> {
     required this.desk,
     required this.card,
     required this.ink,
-    required this.label,
-    required this.onLabel,
-    required this.labelMuted,
     required this.muted,
     required this.rule,
     required this.accent,
     required this.border,
     required this.highlight,
     required this.rail,
-    required this.onRail,
-    required this.railMuted,
     required this.marker,
     required this.onMarker,
     required this.stroke,
@@ -73,66 +58,51 @@ class Palette extends ThemeExtension<Palette> {
   });
 
   static const light = Palette(
-    desk: Color(0xFFEDEFF7),
+    desk: Color(0xFFF7F8F9),
     card: Color(0xFFFFFFFF),
-    ink: Color(0xFF1B1C3A),
-    label: Color(0xFFFFFFFF),
-    onLabel: Color(0xFF1B1C3A),
-    labelMuted: Color(0xFF565A7C),
-    muted: Color(0xFF565A7C),
-    rule: Color(0xFFE3E5F0),
-    accent: Color(0xFFBF2832),
-    border: Color(0xFFCFD3E6),
-    highlight: Color(0xFFDCDFF3),
-    rail: Color(0xFF25285A),
-    onRail: Color(0xFFFFFFFF),
-    railMuted: Color(0xFFBDC0E4),
-    marker: Color(0xFFFFE45C),
-    onMarker: Color(0xFF1B1C3A),
-    stroke: Color(0xFFFFE45C),
-    action: Color(0xFF25285A),
+    ink: Color(0xFF1F242C),
+    muted: Color(0xFF5B636F),
+    rule: Color(0xFFECEEF1),
+    accent: Color(0xFFB3261E),
+    border: Color(0xFFDDE0E5),
+    highlight: Color(0xFFDDE3EC),
+    rail: Color(0xFFEEF0F2),
+    marker: Color(0xFFDADFE6),
+    onMarker: Color(0xFF1F242C),
+    stroke: Color(0xFFFFF0A6),
+    action: Color(0xFF2E3A4D),
     onAction: Color(0xFFFFFFFF),
   );
 
   static const dark = Palette(
-    desk: Color(0xFF15162C),
-    card: Color(0xFF212342),
-    ink: Color(0xFFECEDF8),
-    label: Color(0xFFDFE1F1),
-    onLabel: Color(0xFF1B1C3A),
-    labelMuted: Color(0xFF4A4E70),
-    muted: Color(0xFFABAED0),
-    rule: Color(0xFF30335A),
-    accent: Color(0xFFFF9297),
-    border: Color(0xFF383C68),
-    highlight: Color(0xFF383C6E),
-    rail: Color(0xFF0D0E1F),
-    onRail: Color(0xFFECEDF8),
-    railMuted: Color(0xFFABAED0),
-    marker: Color(0xFFFFE45C),
-    onMarker: Color(0xFF1B1C3A),
-    stroke: Color(0xFFFFE45C),
-    action: Color(0xFFECEDF8),
-    onAction: Color(0xFF1B1C3A),
+    desk: Color(0xFF17191D),
+    card: Color(0xFF1F2227),
+    ink: Color(0xFFE6E8EB),
+    muted: Color(0xFFA2A9B3),
+    rule: Color(0xFF2B2F35),
+    accent: Color(0xFFF2A19B),
+    border: Color(0xFF343940),
+    highlight: Color(0xFF3A424E),
+    rail: Color(0xFF121417),
+    marker: Color(0xFF2D323A),
+    onMarker: Color(0xFFE6E8EB),
+    stroke: Color(0xFF57501F),
+    action: Color(0xFFDDE1E7),
+    onAction: Color(0xFF1F242C),
   );
 
   static const eink = Palette(
     desk: Color(0xFFFFFFFF),
     card: Color(0xFFFFFFFF),
     ink: Color(0xFF000000),
-    label: Color(0xFFFFFFFF),
-    onLabel: Color(0xFF000000),
-    labelMuted: Color(0xFF000000),
     muted: Color(0xFF000000),
     rule: Color(0xFFBBBBBB),
     accent: Color(0xFF000000),
     border: Color(0xFF000000),
     highlight: Color(0xFFDDDDDD),
-    rail: Color(0xFF000000),
-    onRail: Color(0xFFFFFFFF),
-    railMuted: Color(0xFFFFFFFF),
-    marker: Color(0xFFFFFFFF),
-    onMarker: Color(0xFF000000),
+    rail: Color(0xFFFFFFFF),
+    marker: Color(0xFF000000),
+    onMarker: Color(0xFFFFFFFF),
     stroke: Color(0xFFD4D4D4),
     action: Color(0xFF000000),
     onAction: Color(0xFFFFFFFF),
@@ -169,7 +139,7 @@ TextStyle noteText(Palette p, {double size = 16, Color? color}) => TextStyle(
       color: color ?? p.ink,
     );
 
-TextStyle titleText(Palette p, {double size = 18, Color? color, double weight = 700}) => TextStyle(
+TextStyle titleText(Palette p, {double size = 18, Color? color, double weight = 640}) => TextStyle(
       fontFamily: heading,
       fontSize: size,
       height: 1.2,
@@ -206,11 +176,11 @@ ThemeData buildTheme(Palette p, Brightness brightness) {
     hoverColor: p.highlight.withValues(alpha: 0.5),
     appBarTheme: AppBarTheme(
       backgroundColor: p.rail,
-      foregroundColor: p.onRail,
+      foregroundColor: p.ink,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
-      titleTextStyle: titleText(p, size: 20, color: p.onRail),
+      titleTextStyle: titleText(p, size: 19),
       systemOverlayStyle: overlay(p.rail),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: p.action, linearTrackColor: p.highlight),
@@ -251,7 +221,7 @@ ThemeData buildTheme(Palette p, Brightness brightness) {
       backgroundColor: p.action,
       foregroundColor: p.onAction,
       elevation: p.flat ? 0 : 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
