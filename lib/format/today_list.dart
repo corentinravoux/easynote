@@ -108,3 +108,44 @@ class TodayList {
     return TodayList._(made, day, remarks, priorities, sections);
   }
 }
+
+/// The section where what can wait is kept.
+const laterTitle = 'Later';
+
+bool _heading(NoteLine l) => l.kind == ItemKind.plain && l.text.startsWith('## ');
+
+/// The position after the last line of a section: the priorities when [section]
+/// is null. The heading is written when it is missing, before the others.
+int _endOf(Note note, String? section) {
+  final lines = note.lines;
+  var from = 0;
+  if (section != null) {
+    from = lines.indexWhere((l) => _heading(l) && l.text.substring(3).trim() == section) + 1;
+    if (from == 0) {
+      from = _endOf(note, null);
+      lines.insert(from++, NoteLine(ItemKind.plain, '## $section'));
+    }
+  }
+  var end = lines.indexWhere(_heading, from);
+  if (end < 0) end = lines.length;
+  while (end > from && lines[end - 1].text.trim().isEmpty) {
+    end--;
+  }
+  return end;
+}
+
+/// Add a line to do at the end of a section.
+void addTodayLine(Note note, String text, {String? section}) =>
+    note.lines.insert(_endOf(note, section), NoteLine(ItemKind.todo, text));
+
+/// Move the line at [index], with the lines under it, to the end of a section.
+void moveTodayLine(Note note, int index, {String? section}) {
+  final lines = note.lines;
+  var end = index + 1;
+  while (end < lines.length && lines[end].kind != ItemKind.plain && lines[end].indent > lines[index].indent) {
+    end++;
+  }
+  final block = lines.sublist(index, end);
+  lines.removeRange(index, end);
+  lines.insertAll(_endOf(note, section), block);
+}

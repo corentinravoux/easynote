@@ -86,7 +86,9 @@ the same commands again to update.
 ![The Today board on the desktop](docs/screenshots/desktop-today-light.png)
 
 If the repository has a note `today.md` with a date in its first lines, the app
-opens on it as a board. Tap a line to tick it; **Edit** opens the note itself.
+opens on it as a board. Tap a line to tick it, or its arrow to move it to
+**Later** and back; the last row of the list adds a line. **Edit** opens the note
+itself.
 
 ```markdown
 # Today
@@ -98,6 +100,9 @@ opens on it as a board. Tap a line to tick it; **Edit** opens the note itself.
 ## Waiting
 - Parcel from the bookshop
 ```
+
+When a reason names a page, as in `notebook p. 3`, tapping it opens the last
+[dated notebook](#handwritten-notebooks) at that page.
 
 Write it by hand, or let a script or a scheduled assistant commit a new one to
 the repository each night. A list that was not renewed says when it was made.
@@ -119,7 +124,8 @@ goes through Onyx.
 New and changed notebooks go out when easynote opens, and about every hour in the
 background. Every device lists them under **Notebooks**, in the same folders as
 on the tablet, and downloads one when you open it. **Download all** brings the
-rest at once, to read them offline.
+rest at once, to read them offline. A notebook opens where you stopped reading;
+tap the page number to see all its pages.
 
 ![Handwritten notebooks on the desktop](docs/screenshots/desktop-notebooks-light.png)
 

@@ -32,9 +32,9 @@ String _problem(Exception e, {required String offline, required String what}) =>
       _ => '$what could not be downloaded.',
     };
 
-void openNotebook(BuildContext context, OnyxLibrary library, OnyxEntry e, Covers covers) =>
+void openNotebook(BuildContext context, OnyxLibrary library, OnyxEntry e, Covers covers, {int? page}) =>
     Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => NotebookPage(library: library, entry: e, cover: covers[parentOf(e.path)])));
+        builder: (_) => NotebookPage(library: library, entry: e, cover: covers[parentOf(e.path)], page: page)));
 
 /// One folder of handwritten notebooks, as on the tablet: its subfolders, then
 /// its notebooks as covers, latest first.
@@ -280,12 +280,14 @@ class _FirstPage extends StatelessWidget {
       );
 }
 
-/// One notebook, downloaded the first time it is opened.
+/// One notebook, downloaded the first time it is opened. It opens where the
+/// reading stopped, or on [page].
 class NotebookPage extends StatefulWidget {
   final OnyxLibrary library;
   final OnyxEntry entry;
   final Cover cover;
-  const NotebookPage({super.key, required this.library, required this.entry, this.cover = Cover.loose});
+  final int? page;
+  const NotebookPage({super.key, required this.library, required this.entry, this.cover = Cover.loose, this.page});
 
   @override
   State<NotebookPage> createState() => _NotebookPageState();
@@ -295,6 +297,8 @@ class _NotebookPageState extends State<NotebookPage> {
   File? _file;
   String? _error;
   int? _page, _pages;
+  final _viewer = PdfViewerController();
+  late final _start = widget.page ?? widget.library.pageOf(widget.entry);
 
   @override
   void initState() {
@@ -318,6 +322,15 @@ class _NotebookPageState extends State<NotebookPage> {
         _file = file;
         _error = error;
       });
+    }
+  }
+
+  Future<void> _overview() async {
+    final page = await Navigator.of(context).push<int>(MaterialPageRoute(
+        builder: (_) => _Pages(_viewer.document, current: _page ?? _start, cover: widget.cover)));
+    if (page != null && mounted) {
+      await _viewer.goToPage(
+          pageNumber: page, anchor: PdfPageAnchor.top, duration: Duration.zero);
     }
   }
 
@@ -345,8 +358,13 @@ class _NotebookPageState extends State<NotebookPage> {
         actions: [
           if (_pages != null)
             Padding(
-              padding: const EdgeInsets.only(right: 20),
-              child: Text('${_page ?? 1} of $_pages', style: TextStyle(fontSize: 15, color: on)),
+              padding: const EdgeInsets.only(right: 12),
+              child: TextButton.icon(
+                onPressed: _pages == 1 ? null : _overview,
+                style: TextButton.styleFrom(foregroundColor: on, disabledForegroundColor: on),
+                icon: _pages == 1 ? null : const Icon(Icons.grid_view_outlined, size: 18, semanticLabel: 'All pages,'),
+                label: Text('${_page ?? _start} of $_pages', style: TextStyle(fontSize: 15, color: on)),
+              ),
             ),
         ],
       ),
@@ -357,6 +375,8 @@ class _NotebookPageState extends State<NotebookPage> {
                 constraints: const BoxConstraints(maxWidth: 900),
                 child: PdfViewer.file(
                   _file!.path,
+                  controller: _viewer,
+                  initialPageNumber: _start,
                   params: PdfViewerParams(
                     backgroundColor: p.desk,
                     pageDropShadow: null,
@@ -364,7 +384,11 @@ class _NotebookPageState extends State<NotebookPage> {
                     scrollByMouseWheel: 2,
                     interactionDelegateProvider: const PdfViewerScrollInteractionDelegateProviderPhysics(),
                     onViewerReady: (doc, _) => setState(() => _pages = doc.pages.length),
-                    onPageChanged: (n) => setState(() => _page = n),
+                    onPageChanged: (n) {
+                      if (n == null || !mounted) return;
+                      setState(() => _page = n);
+                      widget.library.setPage(widget.entry, n);
+                    },
                   ),
                 ),
               ),
@@ -382,6 +406,83 @@ class _NotebookPageState extends State<NotebookPage> {
                 ]),
               ),
             ),
+    );
+  }
+}
+
+/// Every page of a notebook, small; returns the one that is chosen.
+class _Pages extends StatelessWidget {
+  final PdfDocument document;
+  final int current;
+  final Cover cover;
+  const _Pages(this.document, {required this.current, required this.cover});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final ground = cover.band(p), on = cover.onBand(p);
+    final first = document.pages.first;
+    return Scaffold(
+      backgroundColor: p.desk,
+      appBar: AppBar(
+        backgroundColor: ground,
+        foregroundColor: on,
+        systemOverlayStyle: overlay(ground),
+        title: Text('Pages', style: titleText(p, size: 20, color: on)),
+      ),
+      body: LayoutBuilder(builder: (context, box) {
+        const gap = 14.0, label = 30.0;
+        final columns = ((box.maxWidth - gap) / (190 + gap)).floor().clamp(2, 7);
+        final width = (box.maxWidth - gap * (columns + 1)) / columns;
+        final height = width * first.height / first.width + label;
+        // The page being read is in view.
+        final row = (current - 1) ~/ columns;
+        return GridView.builder(
+          controller: ScrollController(initialScrollOffset: row * (height + gap)),
+          padding: const EdgeInsets.all(gap),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns, mainAxisSpacing: gap, crossAxisSpacing: gap, mainAxisExtent: height),
+          itemCount: document.pages.length,
+          itemBuilder: (context, i) {
+            final here = i + 1 == current;
+            return Semantics(
+              button: true,
+              selected: here,
+              label: 'Page ${i + 1}',
+              onTap: () => Navigator.of(context).pop(i + 1),
+              excludeSemantics: true,
+              child: RingInkWell(
+                ring: p.ink,
+                radius: BorderRadius.circular(corner),
+                onTap: () => Navigator.of(context).pop(i + 1),
+                child: Column(children: [
+                  Expanded(
+                    child: Container(
+                      foregroundDecoration:
+                          BoxDecoration(border: Border.all(color: here ? p.ink : p.border, width: here ? 3 : 1)),
+                      color: Colors.white,
+                      child: PdfPageView(
+                        document: document,
+                        pageNumber: i + 1,
+                        maximumDpi: 100,
+                        decoration: const BoxDecoration(color: Colors.white),
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    height: label,
+                    child: Center(
+                      child: Text('${i + 1}',
+                          style: TextStyle(
+                              fontSize: 14, color: p.ink, fontWeight: here ? FontWeight.w700 : FontWeight.w400)),
+                    ),
+                  ),
+                ]),
+              ),
+            );
+          },
+        );
+      }),
     );
   }
 }

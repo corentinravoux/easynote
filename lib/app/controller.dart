@@ -183,26 +183,54 @@ class AppController extends ChangeNotifier {
 
   Future<void> _ticks = Future.value();
 
-  /// Tick or untick a line of the board, then sync. The line is looked up in
-  /// the file as it is now, so a list renewed by a sync in between is never
-  /// overwritten.
-  Future<void> tickToday(int index, NoteLine line) async {
-    final saved = _ticks.then((_) => _tick(index, line));
+  /// Tick or untick a line of the board, then sync.
+  Future<void> tickToday(int index, NoteLine line) => _changeToday((note) {
+        final at = _lineAt(note, index, line);
+        if (at < 0) return false;
+        note.lines[at] = line.copyWith(kind: line.kind == ItemKind.done ? ItemKind.todo : ItemKind.done);
+        return true;
+      });
+
+  /// Move a line of the board, and what is under it, to the end of [section]
+  /// (null: the priorities), then sync.
+  Future<void> moveToday(int index, NoteLine line, {String? section}) => _changeToday((note) {
+        final at = _lineAt(note, index, line);
+        if (at < 0) return false;
+        moveTodayLine(note, at, section: section);
+        return true;
+      });
+
+  /// Add a line to do to the board, then sync.
+  Future<void> addToday(String text, {String? section}) async {
+    final line = text.trim();
+    if (line.isEmpty) return;
+    await _changeToday((note) {
+      addTodayLine(note, line, section: section);
+      return true;
+    });
+  }
+
+  static int _lineAt(Note note, int index, NoteLine line) =>
+      index < note.lines.length && note.lines[index] == line ? index : note.lines.indexOf(line);
+
+  /// [change] is given the list as it is in the file now, so a list renewed by
+  /// a sync in between is never overwritten. It returns false when its line is
+  /// no longer there.
+  Future<void> _changeToday(bool Function(Note) change) async {
+    final saved = _ticks.then((_) => _rewriteToday(change));
     _ticks = saved.then((_) {}, onError: (_) {});
     if (await saved) await sync();
   }
 
-  Future<bool> _tick(int index, NoteLine line) async {
+  Future<bool> _rewriteToday(bool Function(Note) change) async {
     while (true) {
       final text = await store.readNote(todayPath);
       if (text == null) return false;
       final note = parseNote(text);
-      final at = index < note.lines.length && note.lines[index] == line ? index : note.lines.indexOf(line);
-      if (at < 0) {
+      if (!change(note)) {
         await reload();
         return false;
       }
-      note.lines[at] = line.copyWith(kind: line.kind == ItemKind.done ? ItemKind.todo : ItemKind.done);
       // False when a sync has just brought another list: look again.
       if (await store.replaceNote(todayPath, text, serializeNote(note))) {
         _index(todayPath, note);

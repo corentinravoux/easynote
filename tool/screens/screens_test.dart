@@ -125,7 +125,7 @@ void main() {
   }
 
   Future<void> shot(WidgetTester t, String name, Size size, Palette p, Brightness b, Widget Function() home,
-      {bool withToday = false}) async {
+      {bool withToday = false, Future<void> Function()? then}) async {
     // Tests draw shadows as black outlines otherwise.
     debugDisableShadows = false;
     await t.runAsync(() => seed(withToday: withToday));
@@ -138,6 +138,7 @@ void main() {
       home: home(),
     ));
     await settle(t);
+    await then?.call();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/$name.png'));
     debugDisableShadows = true;
     tmp.deleteSync(recursive: true);
@@ -253,9 +254,23 @@ void main() {
 
   testWidgets('desktop notebook', (t) async {
     await shot(t, 'desktop-notebook-light', desk, Palette.light, Brightness.light,
-        () => NotebookPage(library: notebooks, entry: notebooks.latestDated!));
+        () => NotebookPage(library: notebooks, entry: notebooks.latestDated!, page: 5));
     // Let the reader's timers end.
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 10));
   }, skip: Platform.environment['EASYNOTE_SAMPLE_PDF'] == null);
+
+  for (final (name, size, p) in [('desktop-pages-light', desk, Palette.light), ('phone-pages-eink', phone, Palette.eink)]) {
+    testWidgets(name, (t) async {
+      await shot(t, name, size, p, Brightness.light,
+          () => NotebookPage(library: notebooks, entry: notebooks.latestDated!, page: 5), then: () async {
+        await t.tap(find.textContaining(' of '));
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+        await settle(t);
+      });
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 10));
+    }, skip: Platform.environment['EASYNOTE_SAMPLE_PDF'] == null);
+  }
 }

@@ -206,6 +206,8 @@ void main() {
       final first = await l.open(l.latestDated!);
       await l.open(l.latestDated!);
       expect((first.readAsStringSync(), branch.fetches), ('v1', 1));
+      expect(l.pageOf(l.latestDated!), 1);
+      await l.setPage(l.latestDated!, 7);
 
       branch.fail = const RemoteException('offline', offline: true);
       l = library();
@@ -220,6 +222,7 @@ void main() {
       await l.refresh();
       expect(first.existsSync(), isFalse);
       expect((await l.open(l.latestDated!)).readAsStringSync(), 'v2');
+      expect(l.pageOf(l.latestDated!), 7);
     });
 
     test('dates in names', () {

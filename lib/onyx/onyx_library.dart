@@ -54,16 +54,32 @@ class OnyxLibrary extends ChangeNotifier {
   int countUnder(String folder) => _entries.where((e) => isUnder(e.path, folder)).length;
 
   /// The notebook with the latest date in its name.
-  OnyxEntry? get latestDated {
+  OnyxEntry? get latestDated => latestDatedUntil(null);
+
+  /// The same as it was on [day]: the one a list made then refers to.
+  OnyxEntry? latestDatedUntil(DateTime? day) {
     OnyxEntry? best;
     for (final e in _entries) {
       final d = dateInName(e.path);
-      if (d != null && (best == null || d.isAfter(dateInName(best.path)!))) best = e;
+      if (d != null && (day == null || !d.isAfter(day)) && (best == null || d.isAfter(dateInName(best.path)!))) best = e;
     }
     return best;
   }
 
   File get _list => File('${dir.path}/list.json');
+  File get _pages => File('${dir.path}/pages.json');
+  Map<String, int> _read = {};
+  Future<void> _saving = Future.value();
+
+  /// The page where the reading of [e] stopped on this device. By name, so
+  /// that a notebook that has grown since opens there too.
+  int pageOf(OnyxEntry e) => _read[e.path] ?? 1;
+
+  Future<void> setPage(OnyxEntry e, int page) {
+    if (pageOf(e) == page) return _saving;
+    _read[e.path] = page;
+    return _saving = _saving.then((_) => _pages.writeAsString(jsonEncode(_read))).then((_) {}, onError: (_) {});
+  }
   File _file(OnyxEntry e) => File('${dir.path}/${e.sha}.pdf');
 
   /// The PDF of [e] if it is on this device.
@@ -127,6 +143,13 @@ class OnyxLibrary extends ChangeNotifier {
       // First start.
     } on FormatException {
       // Read again from GitHub.
+    }
+    try {
+      _read = (jsonDecode(await _pages.readAsString()) as Map<String, dynamic>).cast<String, int>();
+    } on FileSystemException {
+      // Nothing read yet.
+    } on FormatException {
+      // Every notebook opens on its first page.
     }
     _here = {
       await for (final f in dir.list())

@@ -2,9 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:easynote/app/controller.dart';
+import 'package:easynote/onyx/onyx_branch.dart';
+import 'package:easynote/onyx/onyx_library.dart';
 import 'package:easynote/store/local_store.dart';
 import 'package:easynote/sync/fake_remote.dart';
+import 'package:easynote/sync/remote_repo.dart';
 import 'package:easynote/ui/home_page.dart';
+import 'package:easynote/ui/onyx_page.dart';
 import 'package:easynote/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,6 +71,48 @@ void main() {
     await t.tap(find.text('Sort the magazines'));
     await pushed(t, list.replaceFirst('[ ] Book', '[x] Book').replaceFirst('[ ] Sort', '[x] Sort'));
     expect(find.text('1 of 2 done'), findsOneWidget);
+  });
+
+  testWidgets('lines are added and moved with what is under them, the rest is left alone', (t) async {
+    await open(t, {'today.md': list});
+    await t.enterText(find.widgetWithText(TextField, 'Add to today'), ' Water the plants ');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    final added = list.replaceFirst('typed by hand\n', 'typed by hand\n- [ ] Water the plants\n');
+    await pushed(t, added);
+    await t.tap(find.byTooltip('Move to Later').first);
+    final moved = added
+        .replaceFirst('- [ ] Renew the train card\n  - It expires tonight\n', '')
+        .replaceFirst('magazines\n', 'magazines\n- [ ] Renew the train card\n  - It expires tonight\n');
+    await pushed(t, moved);
+    await t.tap(find.byTooltip('Move to today').first);
+    await pushed(t, moved
+        .replaceFirst('- [ ] Sort the magazines\n', '')
+        .replaceFirst('plants\n', 'plants\n- [ ] Sort the magazines\n'));
+  });
+
+  testWidgets('a reason that names a page opens the notebook the list was made from', (t) async {
+    await open(t, {'today.md': '# Today\n- Friday 1 May 2026\n- [ ] Call\n  - Summary p. 3\n'});
+    final branch = FakeOnyxBranch();
+    late OnyxLibrary library;
+    await t.runAsync(() async {
+      for (final n in ['28_4_26', '3_5_26']) {
+        await branch.put({'$n.pdf': (bytes: utf8.encode(n), modified: DateTime(2026, 5, 3))});
+      }
+      library = OnyxLibrary(Directory('${tmp.path}/lib'), () => branch);
+      await library.load();
+      await library.refresh();
+    });
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Palette.light, Brightness.light),
+      home: HomePage(controller: c, notebooks: library, onSettings: () {}, now: DateTime(2026, 5, 4)),
+    ));
+    branch.fail = const RemoteException('offline', offline: true);
+    await t.tap(find.textContaining('Summary p.'));
+    await t.pump();
+    await t.pump();
+    final page = t.widget<NotebookPage>(find.byType(NotebookPage));
+    expect((page.entry.path, page.page), ('28_4_26.pdf', 3));
+    expect(c.today!.priorities.doneCount, 0);
   });
 
   testWidgets('a new list replaces the board, and an old one says so', (t) async {

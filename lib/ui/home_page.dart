@@ -310,6 +310,7 @@ class HomePageState extends State<HomePage> {
   List<Widget> _content(BuildContext context, {required double pad}) {
     if (c.folder == todayFolder && !_searching) {
       final last = widget.notebooks?.latestDated;
+      final source = widget.notebooks?.latestDatedUntil(c.today?.made);
       return [
         Expanded(
           child: TodayView(
@@ -319,6 +320,9 @@ class HomePageState extends State<HomePage> {
             onEdit: () => openNote(todayPath),
             notebookDate: last == null ? null : dateInName(last.path),
             onNotebook: last == null ? null : () => openNotebook(context, widget.notebooks!, last, _covers),
+            onPage: source == null
+                ? null
+                : (page) => openNotebook(context, widget.notebooks!, source, _covers, page: page),
           ),
         ),
       ];
