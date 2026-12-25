@@ -198,7 +198,14 @@ class LocalStore {
   }
 
   void touch(String path, {DateTime? at}) {
-    state.recent[path] = (at ?? DateTime.now()).millisecondsSinceEpoch;
+    var time = (at ?? DateTime.now()).millisecondsSinceEpoch;
+    if (at == null) {
+      // Two notes opened within the same millisecond keep their order.
+      for (final t in state.recent.values) {
+        if (t >= time) time = t + 1;
+      }
+    }
+    state.recent[path] = time;
     if (state.recent.length > _recentCap) {
       final byAge = state.recent.entries.toList()
         ..sort((a, b) => a.value.compareTo(b.value));
