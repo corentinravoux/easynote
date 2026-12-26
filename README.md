@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon/easynote.png" width="96" alt="easynote logo: a covered exercise book with a white label">
+  <img src="assets/icon/easynote.png" width="96" alt="easynote logo">
 </p>
 
 <h1 align="center">easynote</h1>
@@ -25,12 +25,12 @@ There is no server to run.
 
 - **Desktop:** a folder tree, a grid of note cards, and search across all
   notes, with or without accents.
-- **Folders are covered books:** each top folder has its own colour and pattern,
-  the same on every device. On an e-ink screen the pattern alone tells them apart.
 - **Android (phone, e-ink tablet):** the same app, plus a home-screen widget
   listing your recent notes.
 - **Today:** a dated to-do list becomes a board, with numbered priorities, the
   reasons behind them, and what can wait.
+- **Projects:** a note becomes a map of what is under way, one box per project
+  with its state and next step.
 - **Handwritten notebooks:** an Onyx Boox tablet sends the notebooks of its own
   Notes app, to be read on every device. No export and no Onyx account.
 - **Your data:** plain `.md` files in a private repository. They are
@@ -109,6 +109,8 @@ the repository each night. A list that was not renewed says when it was made.
 Without such a note, nothing changes.
 
 ## The Projects board
+
+![The Projects board on the desktop](docs/screenshots/desktop-projects-light.png)
 
 A note `projects.md` with a date in its first lines and at least one `## `
 heading becomes a page of its own: areas, groups inside them, and one box per
@@ -257,7 +259,7 @@ scripts/install-linux.sh      # install the local Linux build
 | `lib/onyx/` | handwritten notebooks: reading the tablet's strokes, drawing, upload, list, download |
 | `packages/onyx_notes/` | Android plugin: the list of notebooks of the Onyx Notes app |
 | `lib/app/` | settings, token storage, app state |
-| `lib/ui/` | theme, folder covers, folder tree, card grid, Today board, notebooks, editor, settings |
+| `lib/ui/` | theme, folder tree, card grid, Today and Projects boards, notebooks, editor, settings |
 | `android/app/src/main/kotlin/` | the home-screen widget (Jetpack Glance), access to files |
 
 </details>
