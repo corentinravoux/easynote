@@ -22,7 +22,7 @@ class PageLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final style = TextStyle(fontSize: 14.5, height: 1.35, color: color ?? p.muted);
+    final style = TextStyle(fontFamily: notes, fontSize: 14.5, height: 1.35, color: color ?? p.muted);
     final page = onPage == null ? null : pageIn(text);
     if (page == null) {
       return Padding(

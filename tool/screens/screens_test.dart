@@ -95,7 +95,7 @@ Future<void> loadFonts() async {
     root = root.parent;
   }
   await load('MaterialIcons', ['${root.path}/artifacts/material_fonts/MaterialIcons-Regular.otf']);
-  await load('Bricolage', ['assets/fonts/BricolageGrotesque.ttf']);
+  await load('Barlow', [for (final w in ['Regular', 'Medium', 'SemiBold']) 'assets/fonts/Barlow-$w.ttf']);
   await load('Atkinson', ['assets/fonts/AtkinsonHyperlegible-Regular.ttf', 'assets/fonts/AtkinsonHyperlegible-Bold.ttf']);
 }
 

@@ -327,7 +327,7 @@ class _EditorPageState extends State<EditorPage> {
       ),
       title: Text(
         _folder.isEmpty || _folder == recentFolder ? 'Notes' : _folder.replaceAll('/', ' / '),
-        style: TextStyle(fontFamily: sans, fontSize: 15, color: p.muted),
+        style: TextStyle(fontFamily: sans, fontSize: 15, fontWeight: FontWeight.w400, color: p.muted),
       ),
       actions: [
         ListenableBuilder(

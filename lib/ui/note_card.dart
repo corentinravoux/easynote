@@ -29,7 +29,7 @@ class _NoteCardState extends State<NoteCard> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final n = widget.note;
-    const body = TextStyle(fontSize: 15, height: 1.3);
+    const body = TextStyle(fontFamily: notes, fontSize: 15, height: 1.3);
     return Semantics(
       button: true,
       label: n.title,

@@ -185,7 +185,7 @@ class _ProjectsViewState extends State<ProjectsView> {
                     ),
                     TextSpan(text: about[0].toUpperCase() + about.substring(1)),
                   ]),
-                  style: TextStyle(fontSize: 14, height: 1.35, color: p.muted),
+                  style: TextStyle(fontFamily: notes, fontSize: 14, height: 1.35, color: p.muted),
                 ),
               ),
             if (project.next != null)

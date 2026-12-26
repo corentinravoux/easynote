@@ -37,11 +37,11 @@ import org.json.JSONArray
 private data class RecentNote(val path: String, val title: String, val preview: String)
 
 // Same palette as the app: dark ink on a white sheet.
-private val card = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF1F2227))
-private val ink = ColorProvider(day = Color(0xFF1F242C), night = Color(0xFFE6E8EB))
-private val muted = ColorProvider(day = Color(0xFF5B636F), night = Color(0xFFA2A9B3))
-private val band = ColorProvider(day = Color(0xFFEEF0F2), night = Color(0xFF121417))
-private val rule = ColorProvider(day = Color(0xFFECEEF1), night = Color(0xFF2B2F35))
+private val card = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF232323))
+private val ink = ColorProvider(day = Color(0xFF1B1B1A), night = Color(0xFFF0EFEC))
+private val muted = ColorProvider(day = Color(0xFF5C5B57), night = Color(0xFFA5A49F))
+private val band = ColorProvider(day = Color(0xFFE9E9E9), night = Color(0xFF0F0F0F))
+private val rule = ColorProvider(day = Color(0xFFD6D6D6), night = Color(0xFF383838))
 
 /// Recent notes of this device. Shows the snapshot the app last saved; it
 /// never syncs by itself. Tapping a note opens it, "+" starts a new one.

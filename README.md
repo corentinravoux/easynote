@@ -306,7 +306,7 @@ Then push a tag `v*`.
 
 ## Licence
 
-MIT. Bundled fonts: Literata and Atkinson Hyperlegible, both under the SIL
+MIT. Bundled fonts: Barlow and Atkinson Hyperlegible, both under the SIL
 Open Font License (see `assets/fonts/`).
 
 The reading of Onyx's stroke files follows

@@ -58,37 +58,37 @@ class Palette extends ThemeExtension<Palette> {
   });
 
   static const light = Palette(
-    desk: Color(0xFFF7F8F9),
+    desk: Color(0xFFF4F4F4),
     card: Color(0xFFFFFFFF),
-    ink: Color(0xFF1F242C),
-    muted: Color(0xFF5B636F),
-    rule: Color(0xFFECEEF1),
-    accent: Color(0xFFB3261E),
-    border: Color(0xFFDDE0E5),
-    highlight: Color(0xFFDDE3EC),
-    rail: Color(0xFFEEF0F2),
-    marker: Color(0xFFDADFE6),
-    onMarker: Color(0xFF1F242C),
+    ink: Color(0xFF1B1B1A),
+    muted: Color(0xFF5C5B57),
+    rule: Color(0xFFD6D6D6),
+    accent: Color(0xFFB02E23),
+    border: Color(0xFFD6D6D6),
+    highlight: Color(0xFFD6D6D6),
+    rail: Color(0xFFE9E9E9),
+    marker: Color(0xFFD6D6D6),
+    onMarker: Color(0xFF1B1B1A),
     stroke: Color(0xFFFFF0A6),
-    action: Color(0xFF2E3A4D),
+    action: Color(0xFF1B1B1A),
     onAction: Color(0xFFFFFFFF),
   );
 
   static const dark = Palette(
-    desk: Color(0xFF17191D),
-    card: Color(0xFF1F2227),
-    ink: Color(0xFFE6E8EB),
-    muted: Color(0xFFA2A9B3),
-    rule: Color(0xFF2B2F35),
-    accent: Color(0xFFF2A19B),
-    border: Color(0xFF343940),
-    highlight: Color(0xFF3A424E),
-    rail: Color(0xFF121417),
-    marker: Color(0xFF2D323A),
-    onMarker: Color(0xFFE6E8EB),
+    desk: Color(0xFF1A1A1A),
+    card: Color(0xFF232323),
+    ink: Color(0xFFF0EFEC),
+    muted: Color(0xFFA5A49F),
+    rule: Color(0xFF383838),
+    accent: Color(0xFFFF7A6E),
+    border: Color(0xFF383838),
+    highlight: Color(0xFF4C4C4C),
+    rail: Color(0xFF0F0F0F),
+    marker: Color(0xFF333333),
+    onMarker: Color(0xFFF0EFEC),
     stroke: Color(0xFF57501F),
-    action: Color(0xFFDDE1E7),
-    onAction: Color(0xFF1F242C),
+    action: Color(0xFFF0EFEC),
+    onAction: Color(0xFF0F0F0F),
   );
 
   static const eink = Palette(
@@ -126,14 +126,17 @@ extension PaletteOf on BuildContext {
 /// Height of one line of a note, in the editor.
 const lineHeight = 26.0;
 
-const heading = 'Bricolage';
-const sans = 'Atkinson';
+const heading = 'Barlow';
+const sans = 'Barlow';
+
+/// The text of the notes: here I, l and 1 are three different signs.
+const notes = 'Atkinson';
 
 /// Corners of cards, tiles, buttons and fields.
 const corner = 6.0;
 
 TextStyle noteText(Palette p, {double size = 16, Color? color}) => TextStyle(
-      fontFamily: sans,
+      fontFamily: notes,
       fontSize: size,
       height: lineHeight / size,
       color: color ?? p.ink,
@@ -145,7 +148,7 @@ TextStyle titleText(Palette p, {double size = 18, Color? color, double weight = 
       height: 1.2,
       letterSpacing: size >= 28 ? -0.02 * size : -0.005 * size,
       color: color ?? p.ink,
-      fontVariations: [FontVariation.weight(weight), FontVariation.opticalSize(size.clamp(12, 96))],
+      fontWeight: weight >= 550 ? FontWeight.w600 : FontWeight.w400,
     );
 
 ThemeData buildTheme(Palette p, Brightness brightness) {
