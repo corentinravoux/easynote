@@ -9,7 +9,8 @@ import 'package:easynote/sync/remote_repo.dart';
 import 'package:easynote/ui/editor/editor_page.dart';
 import 'package:easynote/ui/editor/item_row.dart';
 import 'package:easynote/ui/home_page.dart';
-import 'package:easynote/ui/theme.dart';
+import 'package:easynote/look/look.dart';
+import 'package:easynote/ui/parts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,7 +50,7 @@ void main() {
       remote.files()[path] == null ? null : utf8.decode(remote.files()[path]!);
   bool editorLoaded() => find.byType(ItemRow).evaluate().isNotEmpty;
 
-  Widget app(Widget home) => MaterialApp(theme: buildTheme(Palette.light, Brightness.light), home: home);
+  Widget app(Widget home) => MaterialApp(theme: appTheme(Look.light), home: home);
 
   Future<void> sized(WidgetTester t, double w, double h) async {
     t.view.physicalSize = Size(w, h);

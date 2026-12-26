@@ -9,7 +9,8 @@ import 'package:easynote/sync/fake_remote.dart';
 import 'package:easynote/sync/remote_repo.dart';
 import 'package:easynote/ui/home_page.dart';
 import 'package:easynote/ui/onyx_page.dart';
-import 'package:easynote/ui/theme.dart';
+import 'package:easynote/look/look.dart';
+import 'package:easynote/ui/parts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -44,7 +45,7 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(MaterialApp(
-      theme: buildTheme(Palette.light, Brightness.light),
+      theme: appTheme(Look.light),
       home: HomePage(controller: c, onSettings: () {}, now: now ?? DateTime(2026, 5, 4)),
     ));
   }
@@ -103,7 +104,7 @@ void main() {
       await library.refresh();
     });
     await t.pumpWidget(MaterialApp(
-      theme: buildTheme(Palette.light, Brightness.light),
+      theme: appTheme(Look.light),
       home: HomePage(controller: c, notebooks: library, onSettings: () {}, now: DateTime(2026, 5, 4)),
     ));
     branch.fail = const RemoteException('offline', offline: true);

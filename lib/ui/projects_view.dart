@@ -80,7 +80,7 @@ class _ProjectsViewState extends State<ProjectsView> {
         style: context.words.bodyLarge!.copyWith(
             fontWeight: LookWeight.medium, color: project.state == ProjectState.asleep ? look.muted : null));
     final state = switch (project.about) {
-      final a? => Text(a[0].toUpperCase() + a.substring(1), style: context.quiet),
+      final a? => Text(a[0].toUpperCase() + a.substring(1), style: context.quiet), // onelook: ok, first letter only
       null => null,
     };
     final next = project.next == null

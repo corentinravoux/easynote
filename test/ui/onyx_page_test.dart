@@ -10,7 +10,8 @@ import 'package:easynote/sync/fake_remote.dart';
 import 'package:easynote/sync/remote_repo.dart';
 import 'package:easynote/ui/home_page.dart';
 import 'package:easynote/ui/settings_page.dart';
-import 'package:easynote/ui/theme.dart';
+import 'package:easynote/look/look.dart';
+import 'package:easynote/ui/parts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -40,7 +41,7 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(MaterialApp(
-      theme: buildTheme(Palette.eink, Brightness.light),
+      theme: appTheme(Look.eink),
       home: HomePage(controller: c, notebooks: library, onSettings: () {}),
     ));
     await t.tap(find.text('Notebooks'));
@@ -89,7 +90,7 @@ void main() {
       await library.refresh();
     });
     await t.pumpWidget(MaterialApp(
-      theme: buildTheme(Palette.eink, Brightness.light),
+      theme: appTheme(Look.eink),
       home: HomePage(controller: c, notebooks: library, onSettings: () {}),
     ));
     Future<void> press() async {
@@ -101,21 +102,21 @@ void main() {
       await t.pump();
     }
 
-    expect(find.text('0 of 3 notebooks on this device.'), findsOneWidget);
+    expect(find.text('0 of 3 on this device'), findsOneWidget);
     branch.fail = const RemoteException('offline', offline: true);
     await press();
     expect(find.textContaining('No connection. 3 of 3'), findsOneWidget);
     branch.fail = null;
     await press();
     expect(library.missing, isEmpty);
-    expect(find.textContaining('All 3 notebooks are on this device.'), findsOneWidget);
-    expect(find.textContaining('Download all'), findsNothing);
+    expect(find.textContaining('All 3 on this device'), findsOneWidget);
+    expect(find.textContaining('Download'), findsNothing);
   });
 
   testWidgets('settings: saving elsewhere keeps sending the notebooks', (t) async {
     Settings? saved;
     await t.pumpWidget(MaterialApp(
-      theme: buildTheme(Palette.light, Brightness.light),
+      theme: appTheme(Look.light),
       home: SettingsPage(
         settings: Settings(owner: 'o', repo: 'r', sendNotebooks: true),
         tokens: MemoryTokenStore('t'),

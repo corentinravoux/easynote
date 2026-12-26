@@ -38,7 +38,7 @@ String syncWords(SyncStatus s, {bool still = false}) => switch (s.phase) {
       SyncPhase.offline => s.pending > 0 ? 'Offline, ${s.pending} unsynced' : 'Offline',
       SyncPhase.authError => 'Token refused',
       SyncPhase.error => switch (s.message) {
-          final m? when m.isNotEmpty => m[0].toUpperCase() + m.substring(1),
+          final m? when m.isNotEmpty => m[0].toUpperCase() + m.substring(1), // onelook: ok, first letter only
           _ => 'Sync failed',
         },
     };
