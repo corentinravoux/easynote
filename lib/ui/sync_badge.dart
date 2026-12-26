@@ -98,13 +98,17 @@ class _SyncBadgeState extends State<SyncBadge> {
           child: Container(
             constraints: BoxConstraints(minHeight: context.lookTouch ? 48 : LookSize.controlSmall),
             padding: const EdgeInsets.symmetric(vertical: LookSpace.xs),
-            alignment: Alignment.centerLeft,
-            child: bad
-                ? Said(text, bad: true, style: small)
-                : Text(text,
-                    maxLines: widget.full ? null : 3,
-                    overflow: widget.full ? null : TextOverflow.ellipsis,
-                    style: s.message == null ? small : small.copyWith(color: look.ink)),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: bad
+                  ? Said(text, bad: true, style: small)
+                  : Text(text,
+                      maxLines: widget.full ? null : 3,
+                      overflow: widget.full ? null : TextOverflow.ellipsis,
+                      style: s.message == null ? small : small.copyWith(color: look.ink)),
+            ),
           ),
         ),
       ),

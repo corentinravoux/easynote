@@ -25,7 +25,7 @@ const _paper = Colors.white; // onelook: ok, white paper
 
 String _size(int bytes) {
   final mb = bytes / (1024 * 1024);
-  return mb < 10 ? '${mb.clamp(0.1, 10).toStringAsFixed(1)} MB' : '${mb.round()} MB';
+  return '${mb < 10 ? mb.clamp(0.1, 10).toStringAsFixed(1) : mb.round()}\u00a0MB';
 }
 
 /// What to tell when a download failed.
@@ -119,7 +119,7 @@ class _Downloads extends StatelessWidget {
   Widget build(BuildContext context) {
     final narrow = context.narrow, total = library.entries.length, left = library.missing;
     final running = library.progress, error = running == null && left.isNotEmpty ? library.downloadError : null;
-    final here = context.lookTouch ? 'on this device' : 'on this computer';
+    final here = narrow && left.isNotEmpty ? 'here' : context.lookTouch ? 'on this device' : 'on this computer';
 
     final text = library.stopping
         ? 'Stopping after this notebook'
@@ -319,6 +319,7 @@ class _NotebookPageState extends State<NotebookPage> {
       backgroundColor: _file == null ? null : look.desk,
       appBar: AppBar(
         leading: const Back(),
+        titleSpacing: LookSpace.xs,
         title: Text(notebookName(widget.entry)),
         actions: [
           if (_pages == 1)
@@ -389,7 +390,7 @@ class _Pages extends StatelessWidget {
     final look = context.look, first = document.pages.first;
     return Scaffold(
       backgroundColor: look.desk,
-      appBar: AppBar(leading: const Back(), title: const Text('Pages')),
+      appBar: AppBar(leading: const Back(), titleSpacing: LookSpace.xs, title: const Text('Pages')),
       body: LayoutBuilder(builder: (context, box) {
         final gap = context.narrow ? LookSpace.l : 28.0, side = pageSide(context.narrow);
         final label = MediaQuery.textScalerOf(context).scale(LookText.small) * 1.4 + 14;

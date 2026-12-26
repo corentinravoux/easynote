@@ -256,7 +256,7 @@ class PageHead extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.symmetric(horizontal: pageSide(context.narrow)),
+        padding: EdgeInsets.fromLTRB(pageSide(context.narrow), 0, pageSide(context.narrow), context.narrow ? LookSpace.s : 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [?above, child]),
       );
 }

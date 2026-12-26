@@ -184,13 +184,19 @@ class HomePageState extends State<HomePage> {
         body: SafeArea(
           bottom: false,
           child: LookApp(
-            side: FolderTree(
-              controller: c,
-              onSelect: _select,
-              onFolderMenu: _folderMenu,
-              onNewFolder: _newFolder,
-              onSettings: widget.onSettings,
-              notebooks: _notebooks.length,
+            side: Container(
+              // On white, nothing else parts the menu from the page.
+              foregroundDecoration: context.look.isFlat
+                  ? BoxDecoration(border: Border(right: BorderSide(color: context.look.line)))
+                  : null,
+              child: FolderTree(
+                controller: c,
+                onSelect: _select,
+                onFolderMenu: _folderMenu,
+                onNewFolder: _newFolder,
+                onSettings: widget.onSettings,
+                notebooks: _notebooks.length,
+              ),
             ),
             page: ColoredBox(
               color: context.look.ground,
@@ -263,6 +269,7 @@ class HomePageState extends State<HomePage> {
       IconButton(tooltip: 'Search', onPressed: _find, icon: const Icon(Icons.search_rounded)),
       PopupMenuButton<String>(
         tooltip: 'More',
+        padding: EdgeInsets.zero,
         popUpAnimationStyle: context.motion,
         icon: const Icon(Icons.more_vert_rounded),
         onSelected: (v) => switch (v) {
@@ -292,21 +299,27 @@ class HomePageState extends State<HomePage> {
     Widget line(List<Widget> children) => Padding(
         padding: const EdgeInsets.only(top: LookSpace.s), child: Row(children: [...children, ...signs]));
 
+    final brand = [
+      const SizedBox(width: 22),
+      const Logo(),
+      const SizedBox(width: 10),
+      Expanded(
+          child: Text('easynote',
+            overflow: TextOverflow.ellipsis,
+            style: context.words.bodyLarge!.copyWith(fontWeight: LookWeight.strong))),
+    ];
     if (!_tabs) {
       final top = c.folder == c.homeFolder;
       return line([
-        if (top) ...[
-          const SizedBox(width: 22),
-          const Logo(),
-          const SizedBox(width: 10),
-          Expanded(
-              child: Text('easynote',
-                  overflow: TextOverflow.ellipsis,
-                  style: context.words.bodyLarge!.copyWith(fontWeight: LookWeight.strong))),
-        ] else ...[
+        if (top) ...brand else ...[
           const SizedBox(width: LookSpace.xs),
           back,
-          Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, reverse: true, child: _crumbs(context))),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SingleChildScrollView(scrollDirection: Axis.horizontal, reverse: true, child: _crumbs(context)),
+            ),
+          ),
         ],
       ]);
     }
@@ -319,28 +332,45 @@ class HomePageState extends State<HomePage> {
     final tabs = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: LookSpace.m),
-      child: LookTabs(
-        [for (final (label, _) in pages) label],
-        selected: pages.indexWhere((t) => t.$2 == c.folder),
-        onChanged: (i) => _select(pages[i].$2),
-      ),
+      child: Row(children: [
+        for (final (label, folder) in pages) _tab(context, label, on: c.folder == folder, () => _select(folder)),
+      ]),
     );
     // The four of them stand beside the signs on the tablet only.
     final letters = MediaQuery.textScalerOf(context).scale(1) * pages.fold(0, (n, t) => n + t.$1.length);
-    if (letters * 8.4 + pages.length * 22 + 130 <= MediaQuery.sizeOf(context).width) return line([Expanded(child: tabs)]);
+    if (letters * 8.8 + pages.length * 22 + 130 <= MediaQuery.sizeOf(context).width) return line([Expanded(child: tabs)]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      line([
-        const SizedBox(width: 22),
-        const Logo(),
-        const SizedBox(width: 10),
-        Expanded(
-            child: Text('easynote',
-                overflow: TextOverflow.ellipsis,
-                style: context.words.bodyLarge!.copyWith(fontWeight: LookWeight.strong))),
-      ]),
+      line(brand),
       tabs,
     ]);
   }
+
+  /// As LookTabs under a finger, with the grey of the chosen one lower than what can be touched.
+  Widget _tab(BuildContext context, String label, VoidCallback onTap, {required bool on}) => Semantics(
+        selected: on,
+        button: true,
+        child: Press(
+          grow: 0,
+          onTap: onTap,
+          builder: (context, _) => Container(
+            height: 48,
+            alignment: Alignment.center,
+            child: Container(
+              height: LookSize.menuRow,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                  color: on ? context.look.selected : null, borderRadius: BorderRadius.circular(LookCorner.control)),
+              child: Text(label,
+                  style: context.words.bodyLarge!.copyWith(
+                      fontSize: LookText.section,
+                      height: 1.2,
+                      color: on ? context.look.onSelected : null,
+                      fontWeight: on ? LookWeight.strong : null)),
+            ),
+          ),
+        ),
+      );
 
   bool get _searching => c.query.trim().isNotEmpty;
 

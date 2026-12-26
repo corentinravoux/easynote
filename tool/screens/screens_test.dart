@@ -1,6 +1,7 @@
 // Renders the main screens to PNG with the real fonts, for design review.
 //   flutter test tool/screens --update-goldens   →  tool/screens/out/<size>-<page>-<theme>.png
 //   add --name today                             →  the pages whose name has this word
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -114,6 +115,14 @@ Future<void> loadFonts() async {
   await load(lookFont, [for (final w in ['Regular', 'Medium', 'SemiBold']) 'lib/look/fonts/Barlow-$w.ttf']);
 }
 
+/// A download that does not end.
+class _Branch extends FakeOnyxBranch {
+  bool slow = false;
+
+  @override
+  Future<List<int>> fetch(String sha) => slow ? Completer<List<int>>().future : super.fetch(sha);
+}
+
 const sizes = {'computer': Size(1240, 800), 'phone': Size(390, 800), 'tablet': Size(620, 827)};
 const themes = {'dark': Look.dark, 'light': Look.light, 'eink': Look.eink};
 final hasPdf = Platform.environment['EASYNOTE_SAMPLE_PDF'] != null;
@@ -122,7 +131,7 @@ void main() {
   late AppController c;
   late Directory tmp;
   late FakeRemote remote;
-  late FakeOnyxBranch branch;
+  late _Branch branch;
   late OnyxLibrary notebooks;
 
   setUpAll(() async {
@@ -151,7 +160,7 @@ void main() {
       for (final f in (Platform.environment['EASYNOTE_SAMPLE_PDF'] ?? '').split(','))
         if (f.isNotEmpty) File(f).readAsBytesSync(),
     ];
-    branch = FakeOnyxBranch();
+    branch = _Branch();
     if (!plain) {
       for (final (i, name) in [
         '28_4_26', 'Ideas', 'Garden', 'Travel/2025/Lisbon', 'Teaching/Exercises', 'Teaching/Course on maps', //
@@ -318,11 +327,21 @@ void main() {
     }
   });
 
+  // The keyboard: its ring.
+  for (final (page, folder, tabs) in [('today', todayFolder, 15), ('projects', projectsFolder, 13), ('notebooks', onyxFolder, 16)]) {
+    draw('keyboard-$page', () => at(folder), on: ['computer'], as: ['light'], then: (t) async {
+      for (var i = 0; i < tabs; i++) {
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.pump();
+      }
+    });
+  }
+
   // What is wrong.
   draw('old', () => at(todayFolder, now: DateTime(2026, 5, 6)), as: ['dark', 'eink']);
   draw('offline', () => at(todayFolder),
       then: (t) => syncWith(t, const RemoteException('offline', offline: true)), as: ['light', 'eink']);
-  draw('refused', () => at(''), then: (t) => syncWith(t, const AuthException()));
+  draw('refused', () => at(''), then: (t) => syncWith(t, const AuthException(401)));
   draw('failed', () => at(''),
       then: (t) => syncWith(t, const RemoteException('the repository someone/notes was not found')), as: ['light']);
   draw('download-failed', () => at(onyxFolder), then: (t) async {
@@ -330,6 +349,7 @@ void main() {
     await t.runAsync(notebooks.downloadAll);
   });
   draw('downloading', () => at(onyxFolder), then: (t) async {
+    branch.slow = true;
     notebooks.downloadAll();
     await t.pump();
   });

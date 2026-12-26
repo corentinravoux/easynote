@@ -64,7 +64,7 @@ class TodayView extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(pad, 0, narrow ? LookSpace.s : pad, 96),
         children: [
           _head(context, list),
-          SizedBox(height: narrow ? LookSpace.s : 24),
+          SizedBox(height: narrow ? LookSpace.l : 24),
           Align(
             alignment: Alignment.centerLeft,
             child: ConstrainedBox(
@@ -185,6 +185,8 @@ class _Section extends StatelessWidget {
     final detail = size == _Size.finger ? context.words.bodySmall! : context.quiet;
     Widget beside(double width, Widget? child) =>
         SizedBox(width: width, height: first, child: Align(alignment: Alignment.centerLeft, child: child));
+    // A link has its own space below.
+    final linkLast = onPage != null && e.details.isNotEmpty && pageIn(e.details.last) != null;
     final marker = switch (kind) {
       ItemKind.plain => null,
       ItemKind.bullet => boxes ? const Dot() : null,
@@ -218,7 +220,7 @@ class _Section extends StatelessWidget {
                     padding: EdgeInsets.only(top: size == _Size.finger ? 1 : 3),
                     child: PageLine(d, done: done, onPage: onPage, style: detail),
                   ),
-                if (size == _Size.finger) SizedBox(height: e.details.isEmpty ? (first - text) / 2 : LookSpace.xs),
+                if (size == _Size.finger) SizedBox(height: e.details.isEmpty ? (first - text) / 2 : linkLast ? 0 : LookSpace.xs),
               ]),
             ),
           ),

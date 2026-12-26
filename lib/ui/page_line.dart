@@ -34,7 +34,6 @@ class PageLine extends StatelessWidget {
         child: Container(
           alignment: Alignment.topLeft,
           constraints: BoxConstraints(minHeight: context.lookTouch ? 48 : 0),
-          padding: EdgeInsets.only(bottom: context.lookTouch ? LookSpace.m : 0),
           child: words,
         ),
       ),
@@ -64,7 +63,7 @@ class Marked extends StatelessWidget {
     final whole = text.startsWith('★');
     final m = whole ? null : _starred.firstMatch(text);
     final before = whole || m == null ? '' : text.substring(0, m.start);
-    final lit = whole ? text.replaceAll('★', '').trim() : m == null ? '' : '\u00a0${m[1]}\u00a0';
+    final lit = whole ? text.replaceAll('★', '').trim() : m == null ? '' : '\u00a0${m[1]!.length < 24 ? m[1]!.replaceAll(' ', '\u00a0') : m[1]}\u00a0';
     var after = whole ? '' : (m == null ? text : text.substring(m.end)).replaceAll('★', '').trimRight();
     var plain = '';
     // The page that is named, outside the highlighted words.
@@ -86,7 +85,7 @@ class Marked extends StatelessWidget {
             alignment: PlaceholderAlignment.middle,
             child: Padding(
               padding: const EdgeInsets.only(left: 6),
-              child: Icon(Icons.auto_stories_outlined, size: 17, applyTextScaling: true, color: look.ink),
+              child: Icon(Icons.auto_stories_outlined, size: 17, color: look.ink),
             ),
           ),
         TextSpan(text: after),

@@ -36,12 +36,11 @@ import org.json.JSONArray
 
 private data class RecentNote(val path: String, val title: String, val preview: String)
 
-// Same palette as the app: dark ink on a white sheet.
-private val card = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF1F2227))
-private val ink = ColorProvider(day = Color(0xFF1F242C), night = Color(0xFFE6E8EB))
-private val muted = ColorProvider(day = Color(0xFF5B636F), night = Color(0xFFA2A9B3))
-private val band = ColorProvider(day = Color(0xFFEEF0F2), night = Color(0xFF121417))
-private val rule = ColorProvider(day = Color(0xFFECEEF1), night = Color(0xFF2B2F35))
+// The colours of lib/look/look.dart, light and dark.
+private val ground = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF181818))
+private val ink = ColorProvider(day = Color(0xFF1B1B1A), night = Color(0xFFF0EFEC))
+private val muted = ColorProvider(day = Color(0xFF63625E), night = Color(0xFFA5A49F))
+private val rule = ColorProvider(day = Color(0xFFE4E4E1), night = Color(0xFF303030))
 
 /// Recent notes of this device. Shows the snapshot the app last saved; it
 /// never syncs by itself. Tapping a note opens it, "+" starts a new one.
@@ -66,17 +65,17 @@ class RecentNotesWidget : GlanceAppWidget() {
     private fun Content(context: Context, state: HomeWidgetGlanceState) {
         val notes = parse(state.preferences.getString("recent", null) ?: "[]")
         Column(
-            modifier = GlanceModifier.fillMaxSize().background(card).cornerRadius(16.dp),
+            modifier = GlanceModifier.fillMaxSize().background(ground).cornerRadius(16.dp),
         ) {
             Row(
-                modifier = GlanceModifier.fillMaxWidth().background(band).padding(start = 14.dp, end = 4.dp),
+                modifier = GlanceModifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     "easynote",
                     modifier = GlanceModifier.defaultWeight()
                         .clickable(actionStartActivity<MainActivity>(context)),
-                    style = TextStyle(color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold),
                 )
                 Box(
                     modifier = GlanceModifier.size(48.dp)
@@ -89,11 +88,11 @@ class RecentNotesWidget : GlanceAppWidget() {
             if (notes.isEmpty()) {
                 Text(
                     "Notes you open in easynote appear here.",
-                    modifier = GlanceModifier.padding(14.dp),
-                    style = TextStyle(color = muted, fontSize = 13.sp),
+                    modifier = GlanceModifier.padding(16.dp),
+                    style = TextStyle(color = muted, fontSize = 14.sp),
                 )
             } else {
-                LazyColumn(modifier = GlanceModifier.fillMaxSize().padding(horizontal = 14.dp)) {
+                LazyColumn(modifier = GlanceModifier.fillMaxSize().padding(horizontal = 16.dp)) {
                     items(notes, itemId = { it.path.hashCode().toLong() }) { n ->
                         val open = Uri.parse("easynote://open?path=" + Uri.encode(n.path))
                         Column(
@@ -104,13 +103,13 @@ class RecentNotesWidget : GlanceAppWidget() {
                                 Text(
                                     n.title,
                                     maxLines = 1,
-                                    style = TextStyle(color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                                    style = TextStyle(color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium),
                                 )
                                 if (n.preview.isNotEmpty()) {
                                     Text(
                                         n.preview,
                                         maxLines = 2,
-                                        style = TextStyle(color = muted, fontSize = 13.sp),
+                                        style = TextStyle(color = muted, fontSize = 14.sp),
                                     )
                                 }
                             }

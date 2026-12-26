@@ -140,21 +140,24 @@ class _FolderRow extends StatelessWidget {
           height: context.lookTouch ? 48 : LookSize.menuRow,
           padding: EdgeInsets.only(left: LookSpace.m + 16 * depth, right: LookSpace.m),
           child: Row(children: [
-            Flexible(
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.words.bodyLarge!
-                      .copyWith(color: color, fontWeight: on ? LookWeight.strong : LookWeight.normal)),
+            Expanded(
+              child: Row(children: [
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.words.bodyLarge!
+                          .copyWith(color: color, fontWeight: on ? LookWeight.strong : LookWeight.normal)),
+                ),
+                if (open case final open?)
+                  IconButton(
+                    tooltip: open ? 'Fold' : 'Unfold',
+                    onPressed: onFold,
+                    icon: Icon(open ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
+                        size: 18, color: color ?? look.muted),
+                  ),
+              ]),
             ),
-            if (open case final open?)
-              IconButton(
-                tooltip: open ? 'Fold' : 'Unfold',
-                onPressed: onFold,
-                icon: Icon(open ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
-                    size: 18, color: color ?? look.muted),
-              ),
-            const Spacer(),
             if (count > 0) Text('$count', style: context.words.bodySmall!.copyWith(color: color)),
           ]),
         ),

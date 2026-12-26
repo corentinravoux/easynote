@@ -53,16 +53,15 @@ class _ProjectsViewState extends State<ProjectsView> {
                   for (final a in board.areas) ...[
                     SizedBox(height: narrow ? LookSpace.xl : LookSpace.xxl),
                     if (a.title != null)
-                      Semantics(header: true, child: Text(a.title!, style: context.words.titleMedium)),
+                      Semantics(header: true, child: Text(a.title!, style: context.words.titleLarge!.copyWith(fontWeight: LookWeight.strong))),
                     for (final g in a.groups) ...[
                       if (g.title != null)
                         Padding(
-                          padding: EdgeInsets.only(top: g == a.groups.first ? 2 : LookSpace.l),
+                          padding: EdgeInsets.only(top: g == a.groups.first ? 2 : LookSpace.xl),
                           child: Text(g.title!, style: context.words.bodySmall),
                         ),
                       const SizedBox(height: LookSpace.s),
                       for (final p in g.projects) _row(context, p, columns: columns),
-                      Divider(color: context.look.line),
                     ],
                   ],
                 ]),
@@ -99,6 +98,10 @@ class _ProjectsViewState extends State<ProjectsView> {
     // Letters of 15 stand on the line of those of 16.
     Widget beside(Widget? w) => Padding(padding: const EdgeInsets.only(top: 1), child: w);
 
+    // Under a finger, a link has its own space below.
+    final last = open ? project.details.last : project.next;
+    final linkLast = context.lookTouch && widget.onPage != null && last != null && pageIn(last) != null;
+    final side = context.lookTouch ? 12.0 : 9.0;
     return Semantics(
       button: more,
       expanded: more ? open : null,
@@ -107,7 +110,7 @@ class _ProjectsViewState extends State<ProjectsView> {
         child: Container(
           constraints: BoxConstraints(minHeight: context.lookTouch ? 48 : 0),
           decoration: BoxDecoration(border: Border(top: BorderSide(color: look.line))),
-          padding: EdgeInsets.symmetric(vertical: context.lookTouch ? 12 : 9),
+          padding: EdgeInsets.only(top: side, bottom: linkLast ? 0 : side),
           child: columns
               ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(flex: 26, child: name),

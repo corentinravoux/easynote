@@ -313,7 +313,7 @@ class _EditorPageState extends State<EditorPage> {
   String get _folder => _path != null ? parentOf(_path!) : widget.folder;
 
   PreferredSizeWidget _bar(bool narrow) => AppBar(
-        titleSpacing: 0,
+        titleSpacing: LookSpace.xs,
         leading: const Back(tooltip: 'Close and save'),
         title: Text(
           _folder.isEmpty || _folder == recentFolder ? 'Notes' : _folder.replaceAll('/', ' / '),
@@ -331,6 +331,7 @@ class _EditorPageState extends State<EditorPage> {
           if (!narrow) ..._itemButtons(),
           PopupMenuButton<String>(
             tooltip: 'More',
+            padding: EdgeInsets.zero,
             popUpAnimationStyle: context.motion,
             icon: const Icon(Icons.more_vert_rounded),
             onSelected: (v) => switch (v) {
