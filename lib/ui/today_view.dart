@@ -1,12 +1,15 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../app/controller.dart';
 import '../format/note.dart';
 import '../format/today_list.dart';
+import '../look/look.dart';
 import 'page_line.dart';
-import 'theme.dart';
+import 'parts.dart';
 
-/// The day's board: numbered priorities on one card, the rest beside or below.
+/// The list of the day: numbered priorities, large, and the rest beside or below.
 class TodayView extends StatelessWidget {
   final AppController controller;
   final VoidCallback onEdit;
@@ -20,56 +23,65 @@ class TodayView extends StatelessWidget {
 
   /// Set in tests and screenshots.
   final DateTime? now;
-  final double pad;
 
-  const TodayView({super.key, required this.controller, required this.onEdit, this.onNotebook, this.notebookDate, this.onPage, this.now, this.pad = 24});
+  const TodayView(
+      {super.key,
+      required this.controller,
+      required this.onEdit,
+      this.onNotebook,
+      this.notebookDate,
+      this.onPage,
+      this.now});
 
   @override
   Widget build(BuildContext context) {
     final list = controller.today;
     if (list == null) return const SizedBox.shrink();
+    final narrow = context.narrow, pad = pageSide(narrow);
     return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth >= 780;
-      _SectionCard card(TodaySection s) => _SectionCard(
+      final wide = box.maxWidth - 2 * pad >= 700;
+      Widget section(TodaySection s) => _Section(
             s,
-            numbered: s.title == null,
-            onTick: _tick,
+            key: ValueKey(s.title),
+            size: narrow
+                ? _Size.finger
+                : s.title == null || !wide
+                    ? _Size.large
+                    : _Size.small,
+            onTick: (e) => controller.tickToday(e.index, e.line),
             onMove: (e) => controller.moveToday(e.index, e.line, section: s.title == null ? laterTitle : null),
             onAdd: s.title == null || s.title == laterTitle ? (text) => controller.addToday(text, section: s.title) : null,
             onPage: onPage,
           );
-      final first = card(list.priorities);
+      final first = section(list.priorities);
       final others = [
         for (final s in list.sections)
-          if (s.entries.isNotEmpty)
-            Padding(
-              key: ValueKey(s.title),
-              padding: const EdgeInsets.only(bottom: 14),
-              child: card(s),
-            ),
+          if (s.entries.isNotEmpty) section(s),
       ];
+      final space = narrow ? LookSpace.l : 28.0;
       return ListView(
-        padding: EdgeInsets.fromLTRB(pad, 20, pad, 96),
+        // On a phone the arrows stand under the signs of the title.
+        padding: EdgeInsets.fromLTRB(pad, 0, narrow ? LookSpace.s : pad, 96),
         children: [
+          _head(context, list),
+          SizedBox(height: narrow ? LookSpace.s : 24),
           Align(
             alignment: Alignment.centerLeft,
             child: ConstrainedBox(
+              // A line of the list ends where the eye still finds its arrow.
               constraints: const BoxConstraints(maxWidth: 1180),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                _header(context.palette, list, compact: box.maxWidth < 600),
-                const SizedBox(height: 18),
-                if (wide && others.isNotEmpty)
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(flex: 3, child: first),
-                    const SizedBox(width: 14),
-                    Expanded(flex: 2, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: others)),
-                  ])
-                else ...[
-                  first,
-                  const SizedBox(height: 14),
-                  ...others,
-                ],
-              ]),
+              child: wide && others.isNotEmpty
+                  ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: first),
+                      const SizedBox(width: 60),
+                      SizedBox(
+                        width: 268,
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch, spacing: space, children: others),
+                      ),
+                    ])
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch, spacing: space, children: [first, ...others]),
             ),
           ),
         ],
@@ -77,195 +89,163 @@ class TodayView extends StatelessWidget {
     });
   }
 
-  void _tick(TodayEntry e) => controller.tickToday(e.index, e.line);
-
-  Widget _header(Palette p, TodayList list, {required bool compact}) {
+  Widget _head(BuildContext context, TodayList list) {
     final t = now ?? DateTime.now();
     final old = list.day.isBefore(DateTime(t.year, t.month, t.day));
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(weekdayDayMonth(list.day),
-                style: titleText(p, size: compact ? 28 : 32).copyWith(height: 1.1)),
-          ),
-          if (old)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text('Made on ${dayMonth(list.made)}. No newer list yet.',
-                  style: TextStyle(fontSize: 15, color: p.accent, fontWeight: FontWeight.w700)),
-            ),
-          for (final r in list.remarks)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(r, style: TextStyle(fontSize: 15, color: p.muted)),
-            ),
-        ]),
-      ),
-      const SizedBox(width: 12),
-      if (onNotebook != null)
-        if (compact)
-          IconButton(
-              tooltip: 'Notebook of ${dayMonth(notebookDate!)}',
-              onPressed: onNotebook,
-              icon: Icon(Icons.auto_stories_outlined, color: p.ink))
-        else
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: OutlinedButton.icon(
-              onPressed: onNotebook,
-              icon: const Icon(Icons.auto_stories_outlined, size: 17),
-              label: Text('Notebook of ${dayMonth(notebookDate!)}'),
-            ),
-          ),
-      if (compact)
-        IconButton(tooltip: 'Edit', onPressed: onEdit, icon: Icon(Icons.edit_outlined, color: p.ink))
-      else
-        OutlinedButton.icon(
-          onPressed: onEdit,
-          icon: const Icon(Icons.edit_outlined, size: 17),
-          label: const Text('Edit'),
-        ),
-    ]);
+    final notebook = notebookDate == null ? '' : 'Notebook of ${dayMonth(notebookDate!)}';
+    return Head(
+      weekdayDayMonth(list.day),
+      actions: context.narrow
+          ? [
+              if (onNotebook != null)
+                IconButton(tooltip: notebook, onPressed: onNotebook, icon: const Icon(Icons.auto_stories_outlined)),
+              IconButton(tooltip: 'Edit', onPressed: onEdit, icon: const Icon(Icons.edit_outlined)),
+            ]
+          : [
+              if (onNotebook != null) ElevatedButton(onPressed: onNotebook, child: Text(notebook)),
+              ElevatedButton(onPressed: onEdit, child: const Text('Edit')),
+            ],
+      under: [
+        if (old) Said('Made on ${dayMonth(list.made)}. No newer list yet.'),
+        for (final r in list.remarks) Text(r, style: context.quiet),
+      ],
+    );
   }
 }
 
-class _SectionCard extends StatelessWidget {
+/// How the lines of a section are written: the text one came to read, what stands beside it, or under a finger.
+enum _Size {
+  large(LookText.lead, tick: 21, gap: 14, number: 14, below: 13),
+  small(LookText.item, tick: 17, gap: 12, number: 14, below: 6),
+  finger(LookText.section, tick: 22, gap: 11, number: 12, below: 0);
+
+  final double text, tick, gap, number, below;
+  const _Size(this.text, {required this.tick, required this.gap, required this.number, required this.below});
+}
+
+class _Section extends StatelessWidget {
   final TodaySection section;
-  final bool numbered;
+  final _Size size;
   final void Function(TodayEntry) onTick, onMove;
 
   /// Null where nothing is added by hand.
   final void Function(String text)? onAdd;
   final void Function(int page)? onPage;
 
-  const _SectionCard(this.section,
-      {required this.numbered, required this.onTick, required this.onMove, this.onAdd, this.onPage});
+  const _Section(this.section,
+      {super.key, required this.size, required this.onTick, required this.onMove, this.onAdd, this.onPage});
+
+  bool get _numbered => section.title == null;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
+    final numbers = section.entries.where((e) => e.line.isCheckbox && e.line.indent == 0).length;
+    // Two figures need more room.
+    final number = _numbered ? size.number + (numbers > 9 ? 9 : 0) + size.gap : 0.0;
+    // Lines without a box start under the title, unless some of the others have one.
+    final boxes = section.todoCount > 0;
     var n = 0;
-    return Material(
-      color: p.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(corner),
-        side: BorderSide(color: p.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+        Flexible(
+          child: Semantics(header: true, child: Text(section.title ?? 'Priorities', style: context.words.titleMedium)),
+        ),
+        const SizedBox(width: LookSpace.s),
+        if (boxes) Text('${section.doneCount} of ${section.todoCount} done', style: context.words.bodySmall),
+      ]),
+      SizedBox(height: size == _Size.finger ? 0 : LookSpace.s),
+      if (section.entries.isEmpty)
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-            Expanded(child: Text(section.title ?? 'Priorities', style: titleText(p, size: numbered ? 20 : 17))),
-            if (section.todoCount > 0)
-              Text('${section.doneCount} of ${section.todoCount} done', style: TextStyle(fontSize: 14, color: p.muted)),
-          ]),
+          padding: const EdgeInsets.symmetric(vertical: LookSpace.s),
+          child: Text('Nothing on the list.', style: context.words.bodyLarge!.copyWith(color: context.look.muted)),
         ),
-        const SizedBox(height: 4),
-        if (section.entries.isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
-            child: Text('Nothing on the list.', style: noteText(p, color: p.muted)),
-          ),
-        for (final (i, e) in section.entries.indexed) ...[
-          if (i > 0) Container(height: 1, margin: const EdgeInsets.symmetric(horizontal: 18), color: p.rule),
-          _row(p, e, numbered && e.line.isCheckbox && e.line.indent == 0 ? ++n : null, touch: context.touch),
-        ],
-        if (onAdd != null) ...[
-          Container(height: 1, margin: const EdgeInsets.symmetric(horizontal: 18), color: p.rule),
-          _AddLine(numbered ? 'Add to today' : 'Add to ${section.title}', left: numbered ? 46 : 18, onAdd: onAdd!),
-        ] else
-          const SizedBox(height: 4),
-      ]),
-    );
+      for (final e in section.entries)
+        _line(context, e, _numbered && e.line.isCheckbox && e.line.indent == 0 ? ++n : null,
+            number: number, boxes: boxes),
+      if (onAdd != null)
+        _AddLine(_numbered ? 'Add to today' : 'Add to ${section.title}', left: number, size: size, onAdd: onAdd!),
+    ]);
   }
 
-  Widget _row(Palette p, TodayEntry e, int? number, {required bool touch}) {
-    final done = e.line.kind == ItemKind.done;
-    final size = numbered ? 17.0 : 15.0;
-    var style = noteText(p, size: size).copyWith(height: 1.4);
-    if (done) {
-      style = style.copyWith(
-          color: p.muted, decoration: TextDecoration.lineThrough, decorationColor: p.muted);
-    }
-    final line = size * 1.4;
-    final linkLast = touch && e.details.isNotEmpty && onPage != null && pageIn(e.details.last) != null;
-    final movable = e.line.kind == ItemKind.todo && e.line.indent == 0;
-    final row = Padding(
-      padding: EdgeInsets.fromLTRB(18.0 + 20 * e.line.indent, numbered ? 12 : 8, movable ? 4 : 18,
-          // A link ends with its own space, to be easier to touch.
-          linkLast ? 0 : (numbered ? 12 : 8)),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (number != null)
-          SizedBox(
-            width: 28,
-            height: line,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text('$number',
-                  style: titleText(p, size: 19, color: p.muted).copyWith(height: 1)),
-            ),
-          ),
-        if (e.line.kind != ItemKind.plain)
-          SizedBox(
-            width: e.line.isCheckbox ? 30 : 18,
-            height: line,
-            child: Align(alignment: Alignment.centerLeft, child: _marker(p, e.line.kind)),
-          ),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text.rich(marked(p, e.line.text.trim(), done: done), style: style),
-            for (final d in e.details) PageLine(d, done: done, onPage: onPage),
-          ]),
-        ),
-      ]),
+  Widget _line(BuildContext context, TodayEntry e, int? index, {required double number, required bool boxes}) {
+    final look = context.look, kind = e.line.kind, done = kind == ItemKind.done;
+    final style = context.words.titleLarge!.copyWith(
+      fontSize: size.text,
+      height: 1.35,
+      color: done ? look.muted : null,
+      decoration: done ? TextDecoration.lineThrough : null,
+      decorationColor: look.muted,
+      decorationThickness: 1.5,
     );
-    if (!e.line.isCheckbox) return row;
-    return Semantics(
-      checked: done,
-      child: RingInkWell(
-        ring: p.ink,
-        radius: BorderRadius.circular(corner),
-        onTap: () => onTick(e),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: touch ? 48 : 0),
-          child: !movable
-              ? Align(alignment: Alignment.centerLeft, heightFactor: 1, child: row)
-              : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: row),
+    final movable = kind == ItemKind.todo && e.line.indent == 0;
+    final button = context.lookTouch ? 48.0 : LookSize.controlSmall;
+    final text = MediaQuery.textScalerOf(context).scale(size.text) * style.height!;
+    // What stands beside the first line is centred on it.
+    final first = max(text, boxes ? button : text);
+    final detail = size == _Size.finger ? context.words.bodySmall! : context.quiet;
+    Widget beside(double width, Widget? child) =>
+        SizedBox(width: width, height: first, child: Align(alignment: Alignment.centerLeft, child: child));
+    final marker = switch (kind) {
+      ItemKind.plain => null,
+      ItemKind.bullet => boxes ? const Dot() : null,
+      _ => kind,
+    };
+
+    Widget row(bool over) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (number > 0)
+            beside(
+                number,
+                index == null
+                    ? null
+                    : Text('$index', style: style.copyWith(
+                        fontSize: size == _Size.finger ? LookText.item : LookText.section,
+                        color: look.muted,
+                        decoration: TextDecoration.none))),
+          SizedBox(width: 28.0 * e.line.indent),
+          if (marker != null)
+            beside(
+                size.tick + size.gap,
+                marker is Dot
+                    ? Padding(padding: EdgeInsets.only(left: size.tick / 2 - 2.5), child: marker)
+                    : Tick(done, size: size.tick, mark: true, over: over)),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(top: (first - text) / 2),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Marked(e.line.text.trim(), done: done, style: style),
+                for (final d in e.details)
                   Padding(
-                    padding: EdgeInsets.only(top: numbered && !touch ? 5 : 0, right: 8),
-                    child: IconButton(
-                      tooltip: numbered ? 'Move to $laterTitle' : 'Move to today',
-                      constraints: BoxConstraints.tightFor(width: touch ? 48 : 36, height: touch ? 48 : 36),
-                      padding: EdgeInsets.zero,
-                      style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                      onPressed: () => onMove(e),
-                      icon: Icon(numbered ? Icons.arrow_downward : Icons.arrow_upward, size: 18, color: p.muted),
-                    ),
+                    padding: EdgeInsets.only(top: size == _Size.finger ? 1 : 3),
+                    child: PageLine(d, done: done, onPage: onPage, style: detail),
                   ),
-                ]),
+                if (size == _Size.finger) SizedBox(height: e.details.isEmpty ? (first - text) / 2 : LookSpace.xs),
+              ]),
+            ),
+          ),
+        ]);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: boxes ? size.below : 10),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: e.line.isCheckbox
+              ? Semantics(
+                  checked: done,
+                  child: Press(grow: LookSpace.s, onTap: () => onTick(e), builder: (_, over) => row(over)))
+              : row(false),
         ),
-      ),
+        if (movable)
+          IconButton(
+            tooltip: _numbered ? 'Move to $laterTitle' : 'Move to today',
+            onPressed: () => onMove(e),
+            icon: Icon(_numbered ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
+                size: context.lookTouch ? null : 17),
+          )
+        else
+          SizedBox(width: boxes ? button : 0),
+      ]),
     );
   }
-
-  Widget _marker(Palette p, ItemKind kind) => switch (kind) {
-        ItemKind.bullet => Container(
-            width: 5, height: 5, decoration: BoxDecoration(color: p.ink, shape: BoxShape.circle)),
-        _ => Container(
-            width: 20,
-            height: 20,
-            decoration: BoxDecoration(
-              color: kind == ItemKind.done ? p.ink : Colors.transparent,
-              borderRadius: BorderRadius.circular(4.5),
-              border: Border.all(color: p.ink, width: 1.6),
-            ),
-            child: kind == ItemKind.done ? Icon(Icons.check, size: 14, color: p.card) : null,
-          ),
-      };
 }
 
 /// The last row of a section: type a line, Enter adds it.
@@ -274,8 +254,9 @@ class _AddLine extends StatefulWidget {
 
   /// Where the boxes of the lines above start.
   final double left;
+  final _Size size;
   final void Function(String text) onAdd;
-  const _AddLine(this.hint, {required this.left, required this.onAdd});
+  const _AddLine(this.hint, {required this.left, required this.size, required this.onAdd});
 
   @override
   State<_AddLine> createState() => _AddLineState();
@@ -301,41 +282,41 @@ class _AddLineState extends State<_AddLine> {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    final size = context.touch ? 48.0 : 40.0;
-    return Padding(
-      // The plus is centred on the boxes, 20 wide.
-      padding: EdgeInsets.fromLTRB(widget.left + 10 - size / 2, 2, 18, 2),
-      child: Row(children: [
-        SizedBox.square(
-          dimension: size,
-          child: IconButton(
-            tooltip: widget.hint,
-            padding: EdgeInsets.zero,
-            onPressed: _add,
-            icon: Icon(Icons.add, size: 22, color: p.ink),
-          ),
-        ),
-        SizedBox(width: (20 - size / 2).clamp(0, 20)),
-        Expanded(
-          child: TextField(
-            controller: _text,
-            focusNode: _focus,
-            style: noteText(p, size: 15),
-            textInputAction: TextInputAction.done,
-            onEditingComplete: _add,
-            decoration: InputDecoration(
-              hintText: widget.hint,
-              filled: false,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
+    final size = widget.size, button = context.lookTouch ? 48.0 : LookSize.controlSmall;
+    final style = context.words.titleLarge!.copyWith(fontSize: size == _Size.large ? LookText.section : size.text);
+    // The plus is centred on the boxes; under a finger it goes a little past them.
+    final left = widget.left + (size.tick - button) / 2;
+    return Row(children: [
+      SizedBox(
+        width: widget.left + size.tick + size.gap,
+        height: button,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Positioned(
+            left: left,
+            child: IconButton(
+              tooltip: widget.hint,
+              onPressed: _add,
+              icon: Icon(Icons.add_rounded, size: size == _Size.small ? 18 : LookSize.icon),
             ),
           ),
+        ]),
+      ),
+      Expanded(
+        child: TextField(
+          controller: _text,
+          focusNode: _focus,
+          style: style,
+          textInputAction: TextInputAction.done,
+          onEditingComplete: _add,
+          decoration: bareField(
+            hint: widget.hint,
+            hintStyle: size == _Size.finger ? style : context.words.bodyMedium!.copyWith(fontSize: LookText.body),
+            padding: EdgeInsets.symmetric(vertical: max(0, (button - style.fontSize! * style.height!) / 2)),
+          ).copyWith(
+              focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.look.select, width: 2))),
         ),
-      ]),
-    );
+      ),
+      SizedBox(width: context.lookTouch ? 14 : button),
+    ]);
   }
 }

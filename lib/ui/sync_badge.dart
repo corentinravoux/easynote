@@ -1,70 +1,111 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../app/controller.dart';
-import 'theme.dart';
+import '../look/look.dart';
+import 'parts.dart';
 
-/// Sync state in a few words; tapping it syncs, or opens Settings when the
-/// token was refused.
-class SyncBadge extends StatelessWidget {
+/// Tapping the state syncs, or opens Settings when only they can help.
+bool needsSettings(SyncStatus s) => s.phase == SyncPhase.authError || s.phase == SyncPhase.localOnly;
+
+/// Whether it must be seen on a phone, where the state is in the menu.
+bool worthSaying(SyncStatus s) => switch (s.phase) {
+      SyncPhase.pending || SyncPhase.offline || SyncPhase.authError || SyncPhase.error => true,
+      SyncPhase.synced => s.message != null,
+      _ => false,
+    };
+
+String _ago(DateTime at) {
+  final d = DateTime.now().difference(at);
+  if (d.inMinutes < 1) return 'just now';
+  if (d.inMinutes == 1) return 'a minute ago';
+  if (d.inHours < 1) return '${d.inMinutes} minutes ago';
+  if (d.inHours == 1) return 'an hour ago';
+  if (d.inDays < 1) return '${d.inHours} hours ago';
+  return d.inDays == 1 ? 'a day ago' : '${d.inDays} days ago';
+}
+
+String _clock(DateTime t) => 'at ${t.hour}:${'${t.minute}'.padLeft(2, '0')}';
+
+/// The state of the sync in a few words. With [still], the hour instead of a time that goes on.
+String syncWords(SyncStatus s, {bool still = false}) => switch (s.phase) {
+      SyncPhase.localOnly => 'Local only',
+      SyncPhase.idle => 'Not synced yet',
+      SyncPhase.syncing => 'Syncing',
+      SyncPhase.synced => s.message ?? 'Synced ${still ? _clock(s.at) : _ago(s.at)}',
+      SyncPhase.pending => '${s.pending} unsynced',
+      SyncPhase.offline => s.pending > 0 ? 'Offline, ${s.pending} unsynced' : 'Offline',
+      SyncPhase.authError => 'Token refused',
+      SyncPhase.error => switch (s.message) {
+          final m? when m.isNotEmpty => m[0].toUpperCase() + m.substring(1),
+          _ => 'Sync failed',
+        },
+    };
+
+class SyncBadge extends StatefulWidget {
   final SyncStatus status;
   final VoidCallback onSync;
   final VoidCallback onSettings;
-  final bool compact;
 
+  /// Also what to do about it, on as many lines as it needs.
+  final bool full;
 
-  const SyncBadge({
-    super.key,
-    required this.status,
-    required this.onSync,
-    required this.onSettings,
-    this.compact = false,
+  const SyncBadge(
+      {super.key, required this.status, required this.onSync, required this.onSettings, this.full = false});
 
+  @override
+  State<SyncBadge> createState() => _SyncBadgeState();
+}
+
+class _SyncBadgeState extends State<SyncBadge> {
+  /// "a minute ago" becomes "2 minutes ago".
+  late final _clock = Timer.periodic(const Duration(minutes: 1), (_) {
+    if (mounted && widget.status.phase == SyncPhase.synced && !context.look.isFlat) setState(() {});
   });
 
   @override
+  void initState() {
+    super.initState();
+    _clock;
+  }
+
+  @override
+  void dispose() {
+    _clock.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    final on = p.ink;
-    final quiet = p.muted;
-    final n = status.pending;
-    final (IconData icon, String label, Color color, bool strong) = switch (status.phase) {
-      SyncPhase.localOnly => (Icons.cloud_off_outlined, 'Local only', quiet, false),
-      SyncPhase.idle => (Icons.cloud_outlined, 'Not synced yet', quiet, false),
-      SyncPhase.syncing => (Icons.sync, 'Syncing', quiet, false),
-      SyncPhase.synced => (Icons.cloud_done_outlined, status.message ?? 'Synced', status.message == null ? quiet : on, status.message != null),
-      SyncPhase.pending => (Icons.cloud_upload_outlined, '$n unsynced', on, false),
-      SyncPhase.offline => (Icons.cloud_off_outlined, n > 0 ? 'Offline, $n unsynced' : 'Offline', on, false),
-      SyncPhase.authError => (Icons.key_off_outlined, 'Token refused', p.accent, true),
-      SyncPhase.error => (Icons.error_outline, status.message ?? 'Sync failed', p.accent, true),
-    };
-    final tooltip = switch (status.phase) {
+    final s = widget.status, look = context.look;
+    final bad = s.phase == SyncPhase.authError || s.phase == SyncPhase.error;
+    final words = syncWords(s, still: look.isFlat);
+    final help = switch (s.phase) {
       SyncPhase.authError => 'GitHub refused the token. Update it in Settings.',
       SyncPhase.localOnly => 'Add a GitHub repo in Settings to sync.',
-      _ => status.message ?? 'Sync now',
+      _ => s.message ?? 'Sync now',
     };
-    final onTap = status.phase == SyncPhase.authError || status.phase == SyncPhase.localOnly
-        ? onSettings
-        : onSync;
+    final text = widget.full && s.phase == SyncPhase.authError ? help : words;
+    final small = context.words.bodySmall!;
     return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(corner),
-        onTap: status.phase == SyncPhase.syncing ? null : onTap,
-        child: Container(
-          constraints: BoxConstraints(minHeight: context.touch ? 48 : 0, minWidth: context.touch ? 48 : 0),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 20, color: color),
-            if (!compact) ...[
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(label,
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                    style: TextStyle(fontSize: 14, color: color, fontWeight: strong ? FontWeight.w700 : FontWeight.w400)),
-              ),
-            ],
-          ]),
+      message: help,
+      child: Semantics(
+        button: true,
+        child: Press(
+          grow: LookSpace.s,
+          onTap: s.phase == SyncPhase.syncing ? null : (needsSettings(s) ? widget.onSettings : widget.onSync),
+          child: Container(
+            constraints: BoxConstraints(minHeight: context.lookTouch ? 48 : LookSize.controlSmall),
+            padding: const EdgeInsets.symmetric(vertical: LookSpace.xs),
+            alignment: Alignment.centerLeft,
+            child: bad
+                ? Said(text, bad: true, style: small)
+                : Text(text,
+                    maxLines: widget.full ? null : 3,
+                    overflow: widget.full ? null : TextOverflow.ellipsis,
+                    style: s.message == null ? small : small.copyWith(color: look.ink)),
+          ),
         ),
       ),
     );

@@ -71,7 +71,10 @@ class SyncStatus {
   final SyncPhase phase;
   final int pending;
   final String? message;
-  const SyncStatus(this.phase, {this.pending = 0, this.message});
+
+  /// When this began.
+  final DateTime at;
+  SyncStatus(this.phase, {this.pending = 0, this.message}) : at = DateTime.now();
 }
 
 /// UI-facing state: the note list, the current folder and search, and sync.
@@ -117,7 +120,7 @@ class AppController extends ChangeNotifier {
 
   String _folder = '';
   String _query = '';
-  SyncStatus status = const SyncStatus(SyncPhase.idle);
+  SyncStatus status = SyncStatus(SyncPhase.idle);
   Future<SyncResult?>? _running;
 
   String get folder => _folder;
@@ -302,11 +305,11 @@ class AppController extends ChangeNotifier {
   Future<SyncResult?> _sync() async {
     final remote = remoteFactory();
     if (remote == null) {
-      status = const SyncStatus(SyncPhase.localOnly);
+      status = SyncStatus(SyncPhase.localOnly);
       notifyListeners();
       return null;
     }
-    status = const SyncStatus(SyncPhase.syncing);
+    status = SyncStatus(SyncPhase.syncing);
     notifyListeners();
     final engine = SyncEngine(store, remote,
         device: device.isEmpty ? 'device' : device, remoteId: remoteId());

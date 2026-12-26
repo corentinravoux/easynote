@@ -2,21 +2,27 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app/controller.dart';
 import 'app/settings.dart';
+import 'look/look.dart';
 import 'onyx/onyx_library.dart';
 import 'platform/onyx_job.dart';
 import 'platform/widget_bridge.dart';
 import 'store/local_store.dart';
 import 'sync/github_remote.dart';
 import 'ui/home_page.dart';
+import 'ui/parts.dart';
 import 'ui/settings_page.dart';
-import 'ui/theme.dart';
 
 Future<void> main() async {
+  LicenseRegistry.addLicense(() => Stream.fromIterable(const [
+        LicenseEntryWithLineBreaks(['Barlow'], 'Copyright 2017 The Barlow Project Authors. SIL Open Font License 1.1.'),
+        LicenseEntryWithLineBreaks(['IBM Plex Mono'], 'Copyright 2017 IBM Corp. SIL Open Font License 1.1.'),
+      ]));
   WidgetsFlutterBinding.ensureInitialized();
   final dataDir = await getApplicationSupportDirectory();
   final settingsFile = File('${dataDir.path}/settings.json');
@@ -225,8 +231,9 @@ class _EasyNoteAppState extends State<EasyNoteApp> {
       navigatorKey: _nav,
       title: 'easynote',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(_settings.eink ? Palette.eink : Palette.light, Brightness.light),
-      darkTheme: buildTheme(_settings.eink ? Palette.eink : Palette.dark, _settings.eink ? Brightness.light : Brightness.dark),
+      theme: appTheme(_settings.eink ? Look.eink : Look.light),
+      darkTheme: appTheme(_settings.eink ? Look.eink : Look.dark),
+      builder: (context, child) => AnnotatedRegion(value: lookBars(context.look), child: child!),
       home: HomePage(key: _home, controller: _c, notebooks: _notebooks, onSettings: _openSettings),
     );
   }

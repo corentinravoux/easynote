@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../look/look.dart';
 import '../store/paths.dart';
-import 'theme.dart';
+import 'parts.dart';
 
 Future<String?> askText(
   BuildContext context, {
@@ -14,8 +15,9 @@ Future<String?> askText(
     ..selection = TextSelection(baseOffset: 0, extentOffset: initial.length);
   return showDialog<String>(
     context: context,
+    animationStyle: context.motion,
     builder: (ctx) => AlertDialog(
-      title: Text(title, style: titleText(ctx.palette, size: 20)),
+      title: Text(title),
       content: SizedBox(
         width: 360,
         child: TextField(
@@ -26,14 +28,15 @@ Future<String?> askText(
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        ElevatedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: Text(action)),
       ],
     ),
   );
 }
 
-Future<bool> confirm(
+/// Before something is deleted.
+Future<bool> confirmDelete(
   BuildContext context, {
   required String title,
   required String body,
@@ -41,12 +44,15 @@ Future<bool> confirm(
 }) async {
   final ok = await showDialog<bool>(
     context: context,
+    animationStyle: context.motion,
     builder: (ctx) => AlertDialog(
-      title: Text(title, style: titleText(ctx.palette, size: 20)),
-      content: Text(body),
+      title: Text(title),
+      content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: Text(body)),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
+        ElevatedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(action, style: TextStyle(color: ctx.look.bad))),
       ],
     ),
   );
@@ -64,27 +70,37 @@ Future<String?> pickFolder(
   final options = ['', ...folders.where((f) => !exclude.any((x) => f == x || isUnder(f, x)))];
   return showDialog<String>(
     context: context,
+    animationStyle: context.motion,
     builder: (ctx) {
-      final p = ctx.palette;
+      final row = ctx.lookTouch ? 48.0 : LookSize.menuRow;
       return SimpleDialog(
-        clipBehavior: Clip.antiAlias,
-        title: Text(title, style: titleText(p, size: 20)),
+        title: Text(title),
+        contentPadding: const EdgeInsets.fromLTRB(LookSpace.m, LookSpace.m, LookSpace.m, LookSpace.l),
         children: [
           SizedBox(
             width: 360,
-            height: (options.length * 44.0).clamp(88, 420),
+            height: (options.length * row).clamp(row, 420),
             child: ListView(children: [
               for (final f in options)
-                ListTile(
-                  dense: true,
-                  titleTextStyle: const TextStyle(fontFamily: sans, fontSize: 15.5),
+                Semantics(
                   selected: f == current,
-                  selectedColor: p.onMarker,
-                  selectedTileColor: p.marker,
-                  contentPadding: EdgeInsets.only(left: 20.0 + 18 * (f.isEmpty ? 0 : f.split('/').length - 1), right: 20),
-                  leading: Icon(f.isEmpty ? Icons.inbox_outlined : Icons.folder_outlined, size: 20),
-                  title: Text(f.isEmpty ? 'Notes (top level)' : basenameOf(f)),
-                  onTap: () => Navigator.pop(ctx, f),
+                  child: Press(
+                    grow: 0,
+                    on: f == current,
+                    onTap: () => Navigator.pop(ctx, f),
+                    child: Container(
+                      height: row,
+                      alignment: Alignment.centerLeft,
+                      padding: EdgeInsets.only(
+                          left: LookSpace.m + 16.0 * (f.isEmpty ? 0 : f.split('/').length - 1), right: LookSpace.m),
+                      child: Text(f.isEmpty ? 'Notes (top level)' : basenameOf(f),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: ctx.words.bodyLarge!.copyWith(
+                              color: f == current ? ctx.look.onSelected : null,
+                              fontWeight: f == current ? LookWeight.strong : null)),
+                    ),
+                  ),
                 ),
             ]),
           ),

@@ -5,19 +5,19 @@ import 'package:flutter/material.dart';
 import '../app/controller.dart';
 import '../store/paths.dart';
 import 'note_card.dart';
+import 'parts.dart';
 import 'tiles.dart';
 
-/// Subfolders as tiles, then notes as a masonry of cards.
+/// Subfolders in a row, then notes as a masonry of cards.
 class NoteGrid extends StatelessWidget {
   final AppController controller;
   final List<String> folders;
   final List<NoteSummary> notes;
   final void Function(String folder) onOpenFolder;
   final void Function(String path) onOpenNote;
-  final void Function(String folder)? onFolderMenu;
+  final void Function(String folder, Offset at)? onFolderMenu;
   final bool showFolders;
   final Widget empty;
-  final double pad;
 
   const NoteGrid({
     super.key,
@@ -27,16 +27,16 @@ class NoteGrid extends StatelessWidget {
     required this.onOpenFolder,
     required this.onOpenNote,
     required this.empty,
-    required this.pad,
     this.onFolderMenu,
     this.showFolders = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final pad = pageSide(context.narrow);
     return LayoutBuilder(builder: (context, box) {
       final width = box.maxWidth - 2 * pad;
-      const gap = 14.0;
+      const gap = 16.0;
       // One full-width column on phones, so previews are readable.
       final cols = width < 500 ? 1 : max(2, (width / 250).floor());
       final colWidth = (width - gap * (cols - 1)) / cols;
@@ -53,7 +53,7 @@ class NoteGrid extends StatelessWidget {
       }
 
       return ListView(
-        padding: EdgeInsets.fromLTRB(pad, 18, pad, 96),
+        padding: EdgeInsets.fromLTRB(pad, context.narrow ? 4 : 14, pad, 96),
         children: [
           if (folders.isNotEmpty) ...[
             FolderTiles([
@@ -62,10 +62,10 @@ class NoteGrid extends StatelessWidget {
                   name: basenameOf(f),
                   about: switch (controller.countUnder(f)) { 0 => 'Empty', 1 => '1 note', final n => '$n notes' },
                   onTap: () => onOpenFolder(f),
-                  onMenu: onFolderMenu == null ? null : () => onFolderMenu!(f),
+                  onMenu: onFolderMenu == null ? null : (at) => onFolderMenu!(f, at),
                 ),
             ]),
-            const SizedBox(height: 20),
+            SizedBox(height: context.narrow ? 8 : 20),
           ],
           if (notes.isEmpty && folders.isEmpty) empty,
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

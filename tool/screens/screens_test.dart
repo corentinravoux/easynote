@@ -1,19 +1,23 @@
 // Renders the main screens to PNG with the real fonts, for design review.
-//   flutter test tool/screens --update-goldens   →  tool/screens/out/*.png
+//   flutter test tool/screens --update-goldens   →  tool/screens/out/<size>-<page>-<theme>.png
+//   add --name today                             →  the pages whose name has this word
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:easynote/app/controller.dart';
 import 'package:easynote/app/settings.dart';
+import 'package:easynote/look/look.dart';
 import 'package:easynote/onyx/onyx_branch.dart';
 import 'package:easynote/onyx/onyx_library.dart';
 import 'package:easynote/store/local_store.dart';
 import 'package:easynote/sync/fake_remote.dart';
+import 'package:easynote/sync/remote_repo.dart';
 import 'package:easynote/ui/editor/editor_page.dart';
 import 'package:easynote/ui/home_page.dart';
 import 'package:easynote/ui/onyx_page.dart';
+import 'package:easynote/ui/parts.dart';
 import 'package:easynote/ui/settings_page.dart';
-import 'package:easynote/ui/theme.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,15 +74,27 @@ const projects = '# Projects\n'
     '- Photo album\n';
 
 const sample = {
-  'inbox.md': '# Inbox\n- ask about the mock catalogue release\n- [ ] book the room for Thursday\n',
-  'reading.md': '# Reading list\n- [x] Kaiser 1987\n- [ ] Hamilton 1998 review\n- [ ] Percival & White 2009\n',
-  'lya/p1d.md': '# P1D systematics\n- resolution correction vs. redshift\n  - check the window at high k\n- [ ] continuum fitting bias\n- [x] noise power from pipeline\n- [ ] DLA masking threshold\n',
-  'lya/metals.md': '# Metal contamination\n- SiIII cross-term near 2.3\n- [ ] fit with free amplitude\n',
-  'lya/tomo/maps.md': '# Tomographic maps\n- Wiener filter, noise dependence\n- void finder on the reconstructed field\n- compare spherical and watershed voids\n',
-  'lya/tomo/voids.md': '# Void profiles\n- stacked profile vs. radius\n- [ ] RSD around voids\n',
-  'flip/growth.md': '# Growth rate ideas\n- growth from velocities at z < 0.1\n- [ ] joint density + velocity fit\n- [ ] non-linear damping prior\n- field-level likelihood speedups\n  - matrix-free solve\n  - stochastic trace\n',
-  'flip/sn.md': '# Supernova velocities\n- host mass step and velocity bias\n- [x] Malmquist bias test\n',
-  'teaching.md': '# Teaching\n- statistics course, chapter on MCMC\n- [ ] exercises on Fisher matrices\n',
+  'shopping.md': '# Shopping\n- [x] flour\n- [ ] apples, the red ones\n- [ ] candles\n',
+  'ideas.md': '# Ideas for the holidays\n- a week by the lake\n- the night train, if it still runs\n',
+  'reading.md': '# Books to read\n- [x] The one about the lighthouse\n- [ ] The atlas of small islands\n- [ ] A history of bread\n',
+  'Garden/gate.md': '# The gate\n- blue or green\n- [ ] sand it first\n- [x] buy the brushes\n',
+  'Garden/beds.md': '# Vegetable beds\n- tomatoes along the wall\n  - not before the last frost\n- [ ] order the seeds\n- [ ] mend the hose\n- beans where the peas were\n',
+  'Teaching/course.md': '# Course on maps\n- [x] first lesson, the scale\n- [ ] second lesson, the contour lines\n- projections, with an orange\n',
+  'Teaching/marks.md': '# Marks\n- two are missing\n',
+  'Teaching/Exercises/contours.md': '# Contour lines\n- draw the hill from its lines\n- [ ] find a simpler hill\n',
+  'Teaching/Exercises/scale.md': '# Scale\n- from the door to the bridge\n',
+  'Travel/lisbon.md': '# Lisbon in the autumn\n- [ ] dates of the others\n- [ ] a room near the river\n- tram 28, early\n',
+  'Travel/hut.md': '# The hut\n- open until October\n- [ ] book two beds\n',
+  'Travel/list.md': '# What to take\n- [x] map\n- [x] lamp\n- [ ] rope\n',
+};
+
+/// What the owner of long names and of trouble sees.
+const awkward = {
+  'Garden/gate.conflict-phone-20260503.md': '# The gate\n- blue\n- [ ] sand it first\n',
+  'Garden/empty.md': '# To write\n',
+  'Garden/long.md': '# Everything the neighbour said about the hedge between the two gardens, and what we answered\n'
+      '- [ ] a line much too long to be read in a card without being cut somewhere near its end\nplain words\n',
+  'Garden/Plants that came from the garden of the grandparents/roses.md': '# Roses\n- a\n',
 };
 
 Future<void> loadFonts() async {
@@ -95,15 +111,18 @@ Future<void> loadFonts() async {
     root = root.parent;
   }
   await load('MaterialIcons', ['${root.path}/artifacts/material_fonts/MaterialIcons-Regular.otf']);
-  await load('Bricolage', ['assets/fonts/BricolageGrotesque.ttf']);
-  await load('Atkinson', ['assets/fonts/AtkinsonHyperlegible-Regular.ttf', 'assets/fonts/AtkinsonHyperlegible-Bold.ttf']);
+  await load(lookFont, [for (final w in ['Regular', 'Medium', 'SemiBold']) 'lib/look/fonts/Barlow-$w.ttf']);
 }
 
-const desk = Size(1280, 820), phone = Size(412, 900);
+const sizes = {'computer': Size(1240, 800), 'phone': Size(390, 800), 'tablet': Size(620, 827)};
+const themes = {'dark': Look.dark, 'light': Look.light, 'eink': Look.eink};
+final hasPdf = Platform.environment['EASYNOTE_SAMPLE_PDF'] != null;
 
 void main() {
   late AppController c;
   late Directory tmp;
+  late FakeRemote remote;
+  late FakeOnyxBranch branch;
   late OnyxLibrary notebooks;
 
   setUpAll(() async {
@@ -113,12 +132,12 @@ void main() {
     await loadFonts();
   });
 
-  Future<void> seed({bool withToday = false}) async {
+  Future<void> seed({required bool plain, required bool odd}) async {
     tmp = Directory.systemTemp.createTempSync('easynote_screens_');
-    final remote = FakeRemote({
-      for (final e in sample.entries) e.key: utf8.encode(e.value),
-      if (withToday) 'today.md': utf8.encode(today),
-      if (withToday)
+    remote = FakeRemote({
+      for (final e in {...sample, if (odd) ...awkward}.entries) e.key: utf8.encode(e.value),
+      if (!plain) 'today.md': utf8.encode(today),
+      if (!plain)
         'projects.md': utf8.encode(switch (Platform.environment['EASYNOTE_SAMPLE_PROJECTS']) {
           final f? => File(f).readAsStringSync(),
           null => projects,
@@ -132,14 +151,19 @@ void main() {
       for (final f in (Platform.environment['EASYNOTE_SAMPLE_PDF'] ?? '').split(','))
         if (f.isNotEmpty) File(f).readAsBytesSync(),
     ];
-    final branch = FakeOnyxBranch();
-    for (final (i, name) in ['28_4_26', 'Ideas', 'Statistics', 'Garden', 'Travel/2025/Lisbon', 'Teaching/Exercises'].indexed) {
-      await branch.put({
-        '$name.pdf': (
-          bytes: i < pdfs.length ? pdfs[i] : List.filled(300000 * (i + 1), i),
-          modified: DateTime(2026, 4, 25 - 4 * i),
-        ),
-      });
+    branch = FakeOnyxBranch();
+    if (!plain) {
+      for (final (i, name) in [
+        '28_4_26', 'Ideas', 'Garden', 'Travel/2025/Lisbon', 'Teaching/Exercises', 'Teaching/Course on maps', //
+        if (odd) 'Everything the neighbour said about the hedge',
+      ].indexed) {
+        await branch.put({
+          '$name.pdf': (
+            bytes: i < pdfs.length ? pdfs[i] : List.filled(300000 * (i + 1), i),
+            modified: DateTime(2026, 4, 25 - 4 * i),
+          ),
+        });
+      }
     }
     notebooks = OnyxLibrary(Directory('${tmp.path}/notebooks'), () => branch);
     await notebooks.load();
@@ -152,174 +176,165 @@ void main() {
   Future<void> settle(WidgetTester t) async {
     for (var i = 0; i < 40; i++) {
       await t.runAsync(() => Future.delayed(const Duration(milliseconds: 10)));
-      await t.pump();
+      await t.pump(const Duration(milliseconds: 16));
     }
   }
 
-  Future<void> shot(WidgetTester t, String name, Size size, Palette p, Brightness b, Widget Function() home,
-      {bool withToday = false, Future<void> Function()? then}) async {
-    // Tests draw shadows as black outlines otherwise.
-    debugDisableShadows = false;
-    await t.runAsync(() => seed(withToday: withToday));
-    t.view.physicalSize = size * 2;
-    t.view.devicePixelRatio = 2;
-    addTearDown(t.view.reset);
-    await t.pumpWidget(MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: buildTheme(p, b).copyWith(platform: size == desk ? TargetPlatform.linux : TargetPlatform.android),
-      home: home(),
-    ));
-    await settle(t);
-    await then?.call();
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/$name.png'));
-    debugDisableShadows = true;
-    tmp.deleteSync(recursive: true);
-  }
-
-  for (final (name, p, b) in [
-    ('light', Palette.light, Brightness.light),
-    ('dark', Palette.dark, Brightness.dark),
-    ('eink', Palette.eink, Brightness.light),
-  ]) {
-    testWidgets('desktop home $name', (t) async {
-      await shot(t, 'desktop-home-$name', desk, p, b, () {
-        c.folder = 'lya';
-        return HomePage(controller: c, onSettings: () {});
-      });
-    });
-  }
-
-  testWidgets('desktop editor', (t) async {
-    await shot(t, 'desktop-editor-light', desk, Palette.light, Brightness.light,
-        () => EditorPage(controller: c, path: 'flip/growth.md', folder: 'flip', onSettings: () {}));
-  });
-
-  testWidgets('desktop recent', (t) async {
-    await shot(t, 'desktop-recent-light', desk, Palette.light, Brightness.light, () {
-      for (final n in ['flip/growth.md', 'lya/p1d.md', 'inbox.md', 'lya/tomo/maps.md', 'reading.md', 'flip/sn.md']) {
-        c.store.touch(n);
+  /// Draws [home] on every size and in every theme, or those named.
+  void draw(
+    String page,
+    Widget Function() home, {
+    Iterable<String> on = const ['computer', 'phone', 'tablet'],
+    Iterable<String> as = const ['dark', 'light', 'eink'],
+    Size? size,
+    double text = 1,
+    bool plain = false,
+    bool odd = false,
+    Future<void> Function(WidgetTester t)? then,
+  }) {
+    for (final device in on) {
+      for (final theme in as) {
+        final name = '$device-$page-$theme';
+        testWidgets(name, (t) async {
+          // Tests draw shadows as black outlines otherwise.
+          debugDisableShadows = false;
+          await t.runAsync(() => seed(plain: plain, odd: odd));
+          t.view.physicalSize = (size ?? sizes[device]!) * 2;
+          t.view.devicePixelRatio = 2;
+          t.platformDispatcher.textScaleFactorTestValue = text;
+          addTearDown(t.view.reset);
+          addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+          // A finger on the phone and the tablet, a mouse on the computer.
+          await t.pumpWidget(MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: appTheme(themes[theme]!, touch: device != 'computer'),
+            home: home(),
+          ));
+          await settle(t);
+          if (then != null) {
+            await then(t);
+            await settle(t);
+          }
+          await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/$name.png'));
+          // Let the timers of the reader end.
+          await t.pumpWidget(const SizedBox());
+          await t.pump(const Duration(seconds: 10));
+          debugDisableShadows = true;
+          tmp.deleteSync(recursive: true);
+        });
       }
-      c.folder = recentFolder;
-      return HomePage(controller: c, notebooks: notebooks, onSettings: () {});
-    }, withToday: true);
-  });
+    }
+  }
 
-  testWidgets('desktop top level', (t) async {
-    await shot(t, 'desktop-top-light', desk, Palette.light, Brightness.light,
-        () => HomePage(controller: c, onSettings: () {}));
-  });
+  Widget at(String folder, {DateTime? now}) {
+    c.folder = folder;
+    return HomePage(controller: c, notebooks: notebooks, onSettings: () {}, now: now ?? DateTime(2026, 5, 4));
+  }
 
-  testWidgets('phone home', (t) async {
-    await shot(t, 'phone-home-light', phone, Palette.light, Brightness.light,
-        () => HomePage(controller: c, onSettings: () {}));
-  });
+  Widget editor(String path) =>
+      EditorPage(controller: c, path: path, folder: path.split('/').first, onSettings: () {});
+  Widget settings() => SettingsPage(
+      settings: Settings(owner: 'someone', repo: 'notes', notebooksRepo: 'notebooks', device: 'laptop'),
+      tokens: MemoryTokenStore('t'),
+      notesPath: '~/.local/share/easynote/notes',
+      onSave: (_, _) async {});
+  Widget reader() => NotebookPage(library: notebooks, entry: notebooks.latestDated!, page: 3);
 
-  testWidgets('phone editor', (t) async {
-    await shot(t, 'phone-editor-light', phone, Palette.light, Brightness.light,
-        () => EditorPage(controller: c, path: 'lya/p1d.md', folder: 'lya', onSettings: () {}));
-  });
-
-  testWidgets('phone home eink', (t) async {
-    await shot(t, 'phone-home-eink', phone, Palette.eink, Brightness.light,
-        () => HomePage(controller: c, onSettings: () {}));
-  });
-
-  for (final (name, size, p, b) in [
-    ('desktop-today-light', desk, Palette.light, Brightness.light),
-    ('desktop-today-dark', desk, Palette.dark, Brightness.dark),
-    ('phone-today-light', phone, Palette.light, Brightness.light),
-    ('tablet-today-eink', const Size(620, 827), Palette.eink, Brightness.light),
-  ]) {
-    testWidgets(name, (t) async {
-      await shot(t, name, size, p, b, () {
-        c.folder = todayFolder;
-        return HomePage(controller: c, notebooks: notebooks, onSettings: () {}, now: DateTime(2026, 5, 4));
-      }, withToday: true);
+  Future<void> tap(WidgetTester t, Finder f) => t.tap(f.first);
+  Future<void> syncWith(WidgetTester t, Exception e) async {
+    remote.failNext = e;
+    await t.runAsync(() async {
+      await c.store.writeNote('ideas.md', '# Ideas\n- changed\n');
+      await c.sync();
     });
   }
 
-  for (final (name, size, p, b) in [
-    ('desktop-projects-light', desk, Palette.light, Brightness.light),
-    ('phone-projects-dark', phone, Palette.dark, Brightness.dark),
-    ('phone-projects-light', phone, Palette.light, Brightness.light),
-    ('tablet-projects-eink', const Size(620, 827), Palette.eink, Brightness.light),
-  ]) {
-    testWidgets(name, (t) async {
-      await shot(t, name, size, p, b, () {
-        c.folder = projectsFolder;
-        return HomePage(controller: c, notebooks: notebooks, onSettings: () {});
-      }, withToday: true, then: () async {
-        await t.tap(find.byIcon(Icons.expand_more).first);
-        await settle(t);
-      });
-    });
+  // Every page.
+  draw('today', () => at(todayFolder));
+  draw('projects', () => at(projectsFolder), then: (t) => tap(t, find.byIcon(Icons.expand_more_rounded)));
+  draw('notes', () => at(''));
+  draw('folder', () => at('Teaching'));
+  draw('recent', () {
+    for (final n in ['Travel/hut.md', 'Garden/beds.md', 'reading.md', 'Teaching/course.md', 'ideas.md']) {
+      c.store.touch(n);
+    }
+    return at(recentFolder);
+  });
+  draw('notebooks', () => at(onyxFolder));
+  draw('notebooks-folder', () => at('$onyxFolder/Travel/2025'), as: ['light', 'eink']);
+  draw('editor', () => editor('Garden/beds.md'));
+  draw('settings', settings);
+  if (hasPdf) {
+    draw('reader', reader);
+    draw('pages', reader, then: (t) => tap(t, find.textContaining(' of ')));
   }
 
-  for (final (name, size, p, b) in [
-    ('desktop-notebooks-light', desk, Palette.light, Brightness.light),
-    ('phone-notebooks-dark', phone, Palette.dark, Brightness.dark),
-    ('tablet-notebooks-eink', const Size(620, 827), Palette.eink, Brightness.light),
-  ]) {
-    testWidgets(name, (t) async {
-      await shot(t, name, size, p, b, () {
-        c.folder = onyxFolder;
-        return HomePage(controller: c, notebooks: notebooks, onSettings: () {});
-      }, withToday: true);
-    });
+  // What is less common.
+  draw('search', () => at(''), then: (t) async {
+    if (find.byType(TextField).evaluate().isEmpty) await tap(t, find.byTooltip('Search'));
+    await t.pump();
+    await t.enterText(find.byType(TextField).first, 'hill');
+  });
+  draw('search-none', () => at(''), on: ['computer', 'phone'], as: ['light'], then: (t) async {
+    if (find.byType(TextField).evaluate().isEmpty) await tap(t, find.byTooltip('Search'));
+    await t.pump();
+    await t.enterText(find.byType(TextField).first, 'whale');
+  });
+  draw('plain', () => at(''), plain: true, on: ['computer', 'phone'], as: ['light']);
+  draw('empty', () => at(recentFolder), as: ['dark', 'eink']);
+  draw('odd', () => at('Garden'), odd: true);
+  draw('odd-notebooks', () => at(onyxFolder), odd: true, as: ['light', 'eink']);
+  draw('large-text', () => at(todayFolder), text: 1.4, as: ['light']);
+  draw('large-text-notebooks', () => at(onyxFolder), text: 1.4, on: ['phone'], as: ['light']);
+  draw('small-today', () => at(todayFolder), size: const Size(760, 560), on: ['computer'], as: ['dark']);
+  draw('small-notebooks', () => at(onyxFolder), size: const Size(760, 560), on: ['computer'], as: ['light']);
+  draw('small-today', () => at(todayFolder), size: const Size(340, 640), on: ['phone'], as: ['light']);
+  draw('large-today', () => at(todayFolder), size: const Size(1920, 1080), on: ['computer'], as: ['light']);
+  draw('large-notes', () => at(''), size: const Size(1920, 1080), on: ['computer'], as: ['dark']);
+  for (final (page, folder) in [('today', todayFolder), ('projects', projectsFolder), ('notebooks', onyxFolder)]) {
+    draw('wide-$page', () => at(folder), size: const Size(1103, 827), on: ['tablet'], as: ['eink']);
   }
-
-  for (final (name, p, folder) in [
-    ('phone-folder-light', Palette.light, 'lya'),
-    ('phone-folder-eink', Palette.eink, 'lya'),
-    ('phone-notebooks-light', Palette.light, onyxFolder),
-    ('phone-notebooks-eink', Palette.eink, onyxFolder),
-    ('phone-today-eink', Palette.eink, todayFolder),
-  ]) {
-    testWidgets(name, (t) async {
-      await shot(t, name, phone, p, Brightness.light, () {
-        c.folder = folder;
-        return HomePage(controller: c, notebooks: notebooks, onSettings: () {}, now: DateTime(2026, 5, 4));
-      }, withToday: true);
-    });
-  }
-
-  testWidgets('phone editor eink', (t) async {
-    await shot(t, 'phone-editor-eink', phone, Palette.eink, Brightness.light,
-        () => EditorPage(controller: c, path: 'lya/p1d.md', folder: 'lya', onSettings: () {}));
+  draw('menu', () => at(todayFolder), on: ['phone', 'tablet'], then: (t) => tap(t, find.byTooltip('More')));
+  draw('delete', () => editor('Garden/gate.md'), as: ['dark', 'light', 'eink'], then: (t) async {
+    await tap(t, find.byTooltip('More'));
+    await settle(t);
+    await tap(t, find.text('Delete note'));
+  });
+  draw('move', () => editor('Garden/gate.md'), then: (t) async {
+    await tap(t, find.byTooltip('More'));
+    await settle(t);
+    await tap(t, find.text('Move to folder…'));
+  });
+  draw('folder-menu', () => at(''), on: ['computer'], then: (t) async {
+    await t.tap(find.text('Garden').first, buttons: kSecondaryButton);
+  });
+  draw('new-folder', () => at('Teaching'), on: ['computer', 'phone'], as: ['light'], then: (t) async {
+    if (find.byTooltip('More').evaluate().isNotEmpty) {
+      await tap(t, find.byTooltip('More'));
+      await settle(t);
+      await tap(t, find.text('New folder…'));
+    } else {
+      await tap(t, find.byTooltip('New folder'));
+    }
   });
 
-  for (final (name, size, p, b) in [
-    ('desktop-settings-light', desk, Palette.light, Brightness.light),
-    ('phone-settings-dark', phone, Palette.dark, Brightness.dark),
-  ]) {
-    testWidgets(name, (t) async {
-      await shot(t, name, size, p, b, () => SettingsPage(
-          settings: Settings(owner: 'someone', repo: 'notes', notebooksRepo: 'notebooks', device: 'laptop'),
-          tokens: MemoryTokenStore('t'),
-          notesPath: '~/.local/share/easynote/notes',
-          onSave: (_, _) async {}));
-    });
-  }
-
-  testWidgets('desktop notebook', (t) async {
-    await shot(t, 'desktop-notebook-light', desk, Palette.light, Brightness.light,
-        () => NotebookPage(library: notebooks, entry: notebooks.latestDated!, page: 5));
-    // Let the reader's timers end.
-    await t.pumpWidget(const SizedBox());
-    await t.pump(const Duration(seconds: 10));
-  }, skip: Platform.environment['EASYNOTE_SAMPLE_PDF'] == null);
-
-  for (final (name, size, p) in [('desktop-pages-light', desk, Palette.light), ('phone-pages-eink', phone, Palette.eink)]) {
-    testWidgets(name, (t) async {
-      await shot(t, name, size, p, Brightness.light,
-          () => NotebookPage(library: notebooks, entry: notebooks.latestDated!, page: 5), then: () async {
-        await t.tap(find.textContaining(' of '));
-        await t.pump();
-        await t.pump(const Duration(seconds: 1));
-        await settle(t);
-      });
-      await t.pumpWidget(const SizedBox());
-      await t.pump(const Duration(seconds: 10));
-    }, skip: Platform.environment['EASYNOTE_SAMPLE_PDF'] == null);
-  }
+  // What is wrong.
+  draw('old', () => at(todayFolder, now: DateTime(2026, 5, 6)), as: ['dark', 'eink']);
+  draw('offline', () => at(todayFolder),
+      then: (t) => syncWith(t, const RemoteException('offline', offline: true)), as: ['light', 'eink']);
+  draw('refused', () => at(''), then: (t) => syncWith(t, const AuthException()));
+  draw('failed', () => at(''),
+      then: (t) => syncWith(t, const RemoteException('the repository someone/notes was not found')), as: ['light']);
+  draw('download-failed', () => at(onyxFolder), then: (t) async {
+    branch.fail = const RemoteException('offline', offline: true);
+    await t.runAsync(notebooks.downloadAll);
+  });
+  draw('downloading', () => at(onyxFolder), then: (t) async {
+    notebooks.downloadAll();
+    await t.pump();
+  });
+  draw('reader-failed', () {
+    branch.fail = const RemoteException('offline', offline: true);
+    return NotebookPage(library: notebooks, entry: notebooks.entries.last);
+  }, on: ['phone', 'computer'], as: ['light', 'eink']);
 }

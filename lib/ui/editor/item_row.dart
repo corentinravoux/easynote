@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../format/note.dart';
-import '../theme.dart';
+import '../../look/look.dart';
+import '../parts.dart';
 
 /// Keys the editor handles itself instead of the text field.
 class RowKeys {
@@ -81,29 +82,30 @@ class ItemRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
+    final look = context.look, touch = context.lookTouch;
     final done = line.kind == ItemKind.done;
-    final style = noteText(p).copyWith(
-      color: done ? p.muted : p.ink,
+    final style = context.noteText.copyWith(
+      color: done ? look.muted : null,
       decoration: done ? TextDecoration.lineThrough : null,
-      decorationColor: p.muted,
+      decorationColor: look.muted,
+      decorationThickness: 1.5,
     );
-    // On a touch screen the lines stand apart, so that a box can be hit.
-    final apart = context.touch ? 6.0 : 0.0;
+    final height = MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
+    // On a touch screen the lines stand apart, a box more, so that it can be hit.
+    final apart = !touch
+        ? 2.0
+        : line.isCheckbox
+            ? (48 - height).clamp(0, 48) / 2
+            : 6.0;
     return Padding(
-      padding: EdgeInsets.only(left: 24.0 * line.indent),
+      padding: EdgeInsets.only(left: 28.0 * line.indent),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(
-          width: context.touch ? 40 : 30,
-          height: lineHeight + 2 * apart,
+          width: 36,
+          height: height + 2 * apart,
           child: switch (line.kind) {
-            ItemKind.bullet => Center(
-                child: Container(
-                  width: 5,
-                  height: 5,
-                  decoration: BoxDecoration(color: p.ink, shape: BoxShape.circle),
-                ),
-              ),
+            ItemKind.bullet => const Align(
+                alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(left: 8), child: Dot())),
             ItemKind.todo || ItemKind.done => InkBox(checked: done, onChanged: onChecked),
             ItemKind.plain => null,
           },
@@ -122,7 +124,7 @@ class ItemRow extends StatelessWidget {
               textCapitalization: TextCapitalization.sentences,
               onEditingComplete: keys.onEnter,
               onChanged: onChanged,
-              decoration: bareField().copyWith(contentPadding: EdgeInsets.symmetric(vertical: apart)),
+              decoration: bareField(padding: EdgeInsets.symmetric(vertical: apart)),
             ),
           ),
         ),
@@ -131,34 +133,21 @@ class ItemRow extends StatelessWidget {
   }
 }
 
-/// A square checkbox drawn in ink, sized for one line.
+/// The box of a line, at the left of the room it has: all of this room can be pressed.
 class InkBox extends StatelessWidget {
   final bool checked;
   final ValueChanged<bool> onChanged;
   const InkBox({super.key, required this.checked, required this.onChanged});
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Semantics(
-      checked: checked,
-      button: true,
-      child: InkResponse(
-        radius: 20,
-        onTap: () => onChanged(!checked),
-        child: Center(
-          child: Container(
-            width: 18,
-            height: 18,
-            decoration: BoxDecoration(
-              color: checked ? p.ink : Colors.transparent,
-              borderRadius: BorderRadius.circular(4.5),
-              border: Border.all(color: p.ink, width: 1.6),
-            ),
-            child: checked ? Icon(Icons.check, size: 14, color: p.card) : null,
-          ),
+  Widget build(BuildContext context) => Semantics(
+        checked: checked,
+        button: true,
+        child: Press(
+          grow: LookSpace.xs,
+          onTap: () => onChanged(!checked),
+          builder: (_, over) =>
+              Align(alignment: Alignment.centerLeft, child: Tick(checked, size: 21, over: over)),
         ),
-      ),
-    );
-  }
+      );
 }

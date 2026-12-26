@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/controller.dart';
+import '../look/look.dart';
 import '../onyx/onyx_branch.dart';
 import '../onyx/onyx_library.dart';
 import '../store/paths.dart';
@@ -10,13 +11,12 @@ import 'editor/editor_page.dart';
 import 'folder_tree.dart';
 import 'note_grid.dart';
 import 'onyx_page.dart';
+import 'parts.dart';
 import 'projects_view.dart';
 import 'sync_badge.dart';
-import 'theme.dart';
 import 'today_view.dart';
 
-/// All notes: folder tree and card grid on wide screens; tabs, folders and
-/// cards on narrow ones.
+/// Every page, beside the menu on wide screens, under tabs on narrow ones.
 class HomePage extends StatefulWidget {
   final AppController controller;
   final VoidCallback onSettings;
@@ -37,6 +37,9 @@ class HomePageState extends State<HomePage> {
   AppController get c => widget.controller;
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
+
+  /// The search field is open, on a phone.
+  bool _finding = false;
 
   @override
   void dispose() {
@@ -59,9 +62,20 @@ class HomePageState extends State<HomePage> {
   }
 
   void _select(String folder) {
+    _closeSearch();
+    c.folder = folder;
+  }
+
+  void _find() {
+    if (context.narrow && !_finding) setState(() => _finding = true);
+    // Once the field is there.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocus.requestFocus());
+  }
+
+  void _closeSearch() {
+    _finding = false;
     _search.clear();
     c.query = '';
-    c.folder = folder;
   }
 
   Future<void> _newFolder([String? parent]) async {
@@ -77,16 +91,16 @@ class HomePageState extends State<HomePage> {
     if (path != null) _select(path);
   }
 
-  Future<void> _folderMenu(String folder, Offset? at) async {
-    final pos = at ?? MediaQuery.sizeOf(context).center(Offset.zero);
+  Future<void> _folderMenu(String folder, Offset pos) async {
     final choice = await showMenu<String>(
       context: context,
+      popUpAnimationStyle: context.motion,
       position: RelativeRect.fromLTRB(pos.dx, pos.dy, pos.dx, pos.dy),
-      items: const [
-        PopupMenuItem(value: 'new', child: Text('New subfolder…')),
-        PopupMenuItem(value: 'rename', child: Text('Rename…')),
-        PopupMenuItem(value: 'move', child: Text('Move to…')),
-        PopupMenuItem(value: 'delete', child: Text('Delete folder')),
+      items: [
+        const PopupMenuItem(value: 'new', child: Text('New subfolder…')),
+        const PopupMenuItem(value: 'rename', child: Text('Rename…')),
+        const PopupMenuItem(value: 'move', child: Text('Move to…')),
+        PopupMenuItem(value: 'delete', child: Text('Delete folder', style: TextStyle(color: context.look.bad))),
       ],
     );
     if (!mounted || choice == null) return;
@@ -108,7 +122,7 @@ class HomePageState extends State<HomePage> {
       case 'delete':
         if (c.countUnder(folder) > 0) {
           _snack('Move or delete the notes in ${basenameOf(folder)} first.');
-        } else if (await confirm(context,
+        } else if (await confirmDelete(context,
             title: 'Delete ${basenameOf(folder)}?', body: 'The folder is empty.', action: 'Delete folder')) {
           await c.deleteFolder(folder);
         }
@@ -123,13 +137,13 @@ class HomePageState extends State<HomePage> {
     }
   }
 
-  void _snack(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  void _snack(String m) => say(context, m);
 
   @override
   Widget build(BuildContext context) {
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () => _searchFocus.requestFocus(),
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): _find,
         const SingleActivator(LogicalKeyboardKey.keyN, control: true): () => openNote(null),
         const SingleActivator(LogicalKeyboardKey.f5): c.sync,
       },
@@ -137,20 +151,11 @@ class HomePageState extends State<HomePage> {
         autofocus: true,
         child: ListenableBuilder(
           listenable: Listenable.merge([c, widget.notebooks]),
-          builder: (context, _) => LayoutBuilder(
-            builder: (context, box) => box.maxWidth >= 700 ? _wide(context) : _narrow(context),
-          ),
+          builder: (context, _) => context.narrow ? _narrow(context) : _wide(context),
         ),
       ),
     );
   }
-
-  Widget _badge({bool compact = false}) => SyncBadge(
-        status: c.status,
-        compact: compact,
-        onSync: c.sync,
-        onSettings: widget.onSettings,
-      );
 
   Widget _searchField() => TextField(
         controller: _search,
@@ -159,12 +164,12 @@ class HomePageState extends State<HomePage> {
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
           hintText: 'Search all notes',
-          prefixIcon: const Icon(Icons.search, size: 20),
+          prefixIcon: const Icon(Icons.search_rounded, size: 18),
           suffixIcon: _search.text.isEmpty
               ? null
               : IconButton(
                   tooltip: 'Clear search',
-                  icon: const Icon(Icons.close, size: 18),
+                  icon: const Icon(Icons.close_rounded, size: 18),
                   onPressed: () {
                     _search.clear();
                     c.query = '';
@@ -173,125 +178,168 @@ class HomePageState extends State<HomePage> {
         ),
       );
 
-  Widget _wide(BuildContext context) {
-    final p = context.palette;
-    final body = Row(children: [
-        SizedBox(
-          width: 256,
-          child: FolderTree(
-            controller: c,
-            onSelect: _select,
-            onFolderMenu: (f) => _folderMenu(f, null),
-            onNewFolder: _newFolder,
-            notebooks: _notebooks.length,
-            footer: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
-              child: Row(children: [
-                Expanded(child: Align(alignment: Alignment.centerLeft, child: _badge())),
-                IconButton(
-                  tooltip: 'Settings',
-                  icon: Icon(Icons.settings_outlined, color: p.muted),
-                  onPressed: widget.onSettings,
+  Widget _wide(BuildContext context) => Scaffold(
+        // Under the bars of Android too.
+        backgroundColor: context.look.surface,
+        body: SafeArea(
+          bottom: false,
+          child: LookApp(
+            side: FolderTree(
+              controller: c,
+              onSelect: _select,
+              onFolderMenu: _folderMenu,
+              onNewFolder: _newFolder,
+              onSettings: widget.onSettings,
+              notebooks: _notebooks.length,
+            ),
+            page: ColoredBox(
+              color: context.look.ground,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(LookSize.pageSide, LookSize.pageTop, LookSize.pageSide, 22),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    Flexible(
+                      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: _searchField()),
+                    ),
+                    const SizedBox(width: LookSpace.l),
+                    FilledButton(onPressed: () => openNote(null), child: const Text('New note')),
+                  ]),
                 ),
+                Expanded(child: _content(context)),
               ]),
             ),
           ),
         ),
-        VerticalDivider(width: 1, color: p.border),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
-              child: Row(children: [
-                Expanded(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: _searchField())),
-                const SizedBox(width: 12),
-                IconButton(tooltip: 'Sync now (F5)', onPressed: c.sync, icon: const Icon(Icons.sync)),
-                const SizedBox(width: 4),
-                FilledButton.icon(
-                  onPressed: () => openNote(null),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('New note'),
-                ),
-              ]),
-            ),
-            ..._content(context, pad: 24),
-          ]),
-        ),
-      ]);
-    return Scaffold(
-      body: AnnotatedRegion(
-        value: overlay(p.rail),
-        child: ColoredBox(
-          color: p.rail,
-          child: SafeArea(bottom: false, child: ColoredBox(color: p.desk, child: body)),
-        ),
-      ),
-    );
+      );
+
+  void _back() {
+    if (_finding || c.query.isNotEmpty) {
+      setState(_closeSearch);
+    } else if (c.folder.isEmpty) {
+      c.folder = c.homeFolder;
+    } else if (c.folder == recentFolder) {
+      c.folder = '';
+    } else {
+      c.folder = parentOf(c.folder);
+    }
   }
 
-  Widget _narrow(BuildContext context) {
-    final p = context.palette;
-    return PopScope(
-      canPop: c.folder == c.homeFolder && c.query.isEmpty,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        if (c.query.isNotEmpty) {
-          _search.clear();
-          c.query = '';
-        } else if (c.folder.isEmpty) {
-          c.folder = c.homeFolder;
-        } else if (c.folder == recentFolder) {
-          c.folder = '';
-        } else {
-          c.folder = parentOf(c.folder);
-        }
-      },
-      child: Scaffold(
-        floatingActionButton: FloatingActionButton(
-          tooltip: 'New note',
-          onPressed: () => openNote(null),
-          child: const Icon(Icons.add),
-        ),
-        body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          AnnotatedRegion(
-            value: overlay(p.rail),
-            child: Material(
-              color: p.rail,
-              child: SafeArea(
-                bottom: false,
-                child: Column(children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 2, 10),
-                    child: Row(children: [
-                      Expanded(child: _searchField()),
-                      const SizedBox(width: 4),
-                      _badge(compact: true),
-                      PopupMenuButton<String>(
-                        tooltip: 'More',
-                        icon: Icon(Icons.more_vert, color: p.ink),
-                        onSelected: (v) => switch (v) {
-                          'recent' => _select(recentFolder),
-                          'folder' => _newFolder(),
-                          'settings' => widget.onSettings(),
-                          _ => null,
-                        },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'recent', child: Text('Recent notes')),
-                          PopupMenuItem(value: 'folder', child: Text('New folder…')),
-                          PopupMenuItem(value: 'settings', child: Text('Settings')),
-                        ],
-                      ),
-                    ]),
-                  ),
-                  _tabs ? _topTabs(p) : Divider(color: p.border),
-                ]),
-              ),
-            ),
+  Widget _narrow(BuildContext context) => PopScope(
+        canPop: c.folder == c.homeFolder && c.query.isEmpty && !_finding,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _back();
+        },
+        child: Scaffold(
+          floatingActionButton: FloatingActionButton(
+            tooltip: 'New note',
+            onPressed: () => openNote(null),
+            child: const Icon(Icons.add_rounded, size: 26),
           ),
-          ..._content(context, pad: 12),
-        ]),
+          body: SafeArea(
+            bottom: false,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _top(context),
+              if (worthSaying(c.status))
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  child: SyncBadge(status: c.status, onSync: c.sync, onSettings: widget.onSettings, full: true),
+                ),
+              Expanded(child: _content(context)),
+            ]),
+          ),
+        ),
+      );
+
+  /// The top of a narrow screen: the search, or where one is, then the signs.
+  Widget _top(BuildContext context) {
+    final back = IconButton(tooltip: 'Back', onPressed: _back, icon: const Icon(Icons.arrow_back_rounded));
+    if (_finding || c.query.isNotEmpty) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(LookSpace.xs, LookSpace.s, 22, LookSpace.s),
+        child: Row(children: [back, const SizedBox(width: LookSpace.xs), Expanded(child: _searchField())]),
+      );
+    }
+    final signs = [
+      IconButton(tooltip: 'Search', onPressed: _find, icon: const Icon(Icons.search_rounded)),
+      PopupMenuButton<String>(
+        tooltip: 'More',
+        popUpAnimationStyle: context.motion,
+        icon: const Icon(Icons.more_vert_rounded),
+        onSelected: (v) => switch (v) {
+          'recent' => _select(recentFolder),
+          'folder' => _newFolder(),
+          'sync' => needsSettings(c.status) ? widget.onSettings() : c.sync(),
+          'settings' => widget.onSettings(),
+          _ => null,
+        },
+        itemBuilder: (_) => [
+          const PopupMenuItem(value: 'recent', child: Text('Recent notes')),
+          const PopupMenuItem(value: 'folder', child: Text('New folder…')),
+          const PopupMenuItem(value: 'settings', child: Text('Settings')),
+          PopupMenuItem(
+            value: 'sync',
+            height: 60,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Sync now'),
+              Text(syncWords(c.status, still: context.look.isFlat),
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: context.words.bodySmall),
+            ]),
+          ),
+        ],
+      ),
+      const SizedBox(width: LookSpace.s),
+    ];
+    Widget line(List<Widget> children) => Padding(
+        padding: const EdgeInsets.only(top: LookSpace.s), child: Row(children: [...children, ...signs]));
+
+    if (!_tabs) {
+      final top = c.folder == c.homeFolder;
+      return line([
+        if (top) ...[
+          const SizedBox(width: 22),
+          const Logo(),
+          const SizedBox(width: 10),
+          Expanded(
+              child: Text('easynote',
+                  overflow: TextOverflow.ellipsis,
+                  style: context.words.bodyLarge!.copyWith(fontWeight: LookWeight.strong))),
+        ] else ...[
+          const SizedBox(width: LookSpace.xs),
+          back,
+          Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, reverse: true, child: _crumbs(context))),
+        ],
+      ]);
+    }
+    final pages = [
+      if (c.today != null) ('Today', todayFolder),
+      if (c.projects != null) ('Projects', projectsFolder),
+      ('Notes', ''),
+      if (_notebooks.isNotEmpty) ('Notebooks', onyxFolder),
+    ];
+    final tabs = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: LookSpace.m),
+      child: LookTabs(
+        [for (final (label, _) in pages) label],
+        selected: pages.indexWhere((t) => t.$2 == c.folder),
+        onChanged: (i) => _select(pages[i].$2),
       ),
     );
+    // The four of them stand beside the signs on the tablet only.
+    final letters = MediaQuery.textScalerOf(context).scale(1) * pages.fold(0, (n, t) => n + t.$1.length);
+    if (letters * 8.4 + pages.length * 22 + 130 <= MediaQuery.sizeOf(context).width) return line([Expanded(child: tabs)]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      line([
+        const SizedBox(width: 22),
+        const Logo(),
+        const SizedBox(width: 10),
+        Expanded(
+            child: Text('easynote',
+                overflow: TextOverflow.ellipsis,
+                style: context.words.bodyLarge!.copyWith(fontWeight: LookWeight.strong))),
+      ]),
+      tabs,
+    ]);
   }
 
   bool get _searching => c.query.trim().isNotEmpty;
@@ -310,185 +358,103 @@ class HomePageState extends State<HomePage> {
     return source == null ? null : (page) => openNotebook(context, widget.notebooks!, source, page: page);
   }
 
-  List<Widget> _content(BuildContext context, {required double pad}) {
+  Widget _content(BuildContext context) {
     if (c.folder == projectsFolder && !_searching) {
-      return [
-        Expanded(
-          child: ProjectsView(
-            board: c.projects!,
-            pad: pad,
-            onEdit: () => openNote(projectsPath),
-            onPage: _pageOpener(c.projects!.made),
-          ),
-        ),
-      ];
+      return ProjectsView(
+        board: c.projects!,
+        onEdit: () => openNote(projectsPath),
+        onPage: _pageOpener(c.projects!.made),
+      );
     }
     if (c.folder == todayFolder && !_searching) {
       final last = widget.notebooks?.latestDated;
-      return [
-        Expanded(
-          child: TodayView(
-            controller: c,
-            now: widget.now,
-            pad: pad,
-            onEdit: () => openNote(todayPath),
-            notebookDate: last == null ? null : dateInName(last.path),
-            onNotebook: last == null ? null : () => openNotebook(context, widget.notebooks!, last),
-            onPage: _pageOpener(c.today?.made),
-          ),
-        ),
-      ];
-    }
-    if (inNotebooks(c.folder) && !_searching) {
-      return [
-        if (!_tabs || pad >= 24) _heading(context.palette, pad: pad),
-        Expanded(
-          child: _notebooks.isEmpty
-              ? Center(child: Text('No notebooks yet.', style: noteText(context.palette, color: context.palette.muted)))
-              : OnyxView(
-                  library: widget.notebooks!,
-                  folder: c.folder == onyxFolder ? '' : c.folder.substring(onyxFolder.length + 1),
-                  onOpenFolder: (f) => _select(joinPath(onyxFolder, f)),
-                  pad: pad,
-                ),
-        ),
-      ];
-    }
-    return [
-      // The Notes tab already says where we are.
-      if (!_tabs || pad >= 24) _heading(context.palette, pad: pad),
-      Expanded(child: _grid(context, pad)),
-    ];
-  }
-
-  Widget _topTabs(Palette p) {
-    Widget tab(String label, String folder) {
-      final on = c.folder == folder;
-      return Expanded(
-        child: Semantics(
-          selected: on,
-          button: true,
-          child: InkWell(
-            onTap: () => _select(folder),
-            child: Container(
-              height: 48,
-              alignment: Alignment.center,
-              foregroundDecoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: on ? p.ink : p.border, width: on ? (p.flat ? 4 : 2.5) : 1)),
-              ),
-              child: Text(label,
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: on ? p.ink : p.muted,
-                    fontWeight: on ? FontWeight.w700 : FontWeight.w400,
-                  )),
-            ),
-          ),
-        ),
+      return TodayView(
+        controller: c,
+        now: widget.now,
+        onEdit: () => openNote(todayPath),
+        notebookDate: last == null ? null : dateInName(last.path),
+        onNotebook: last == null ? null : () => openNotebook(context, widget.notebooks!, last),
+        onPage: _pageOpener(c.today?.made),
       );
     }
-
-    return Row(children: [
-      if (c.today != null) tab('Today', todayFolder),
-      if (c.projects != null) tab('Projects', projectsFolder),
-      tab('Notes', ''),
-      if (_notebooks.isNotEmpty) tab('Notebooks', onyxFolder),
+    if (inNotebooks(c.folder) && !_searching) {
+      if (_notebooks.isEmpty) {
+        return Padding(
+          padding: EdgeInsets.symmetric(horizontal: pageSide(context.narrow)),
+          child: const Align(
+            alignment: Alignment.topLeft,
+            child: LookEmpty('No notebooks yet.',
+                text: 'Those sent by a tablet appear here, in the same folders as on the tablet.'),
+          ),
+        );
+      }
+      return OnyxView(
+        library: widget.notebooks!,
+        folder: c.folder == onyxFolder ? '' : c.folder.substring(onyxFolder.length + 1),
+        above: context.narrow ? null : _crumbs(context),
+        onOpenFolder: (f) => _select(joinPath(onyxFolder, f)),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // The Notes tab already says where we are.
+      if (!(context.narrow && _tabs)) _heading(context),
+      Expanded(child: _grid(context)),
     ]);
   }
 
-  /// The current folder's name, under the folders above it.
-  Widget _heading(Palette p, {required double pad}) {
-    final crumbs = <(String, String)>[];
-    String title;
-    String? sub;
-    if (c.query.trim().isNotEmpty) {
-      title = 'Search';
-      final n = c.notes.length;
-      sub = n == 0 ? 'No matches' : '$n match${n > 1 ? 'es' : ''}';
-    } else if (c.folder == recentFolder) {
-      title = 'Recent';
-      sub = 'Opened on this device';
-    } else if (c.folder == onyxFolder) {
-      title = 'Notebooks';
-      sub = 'Handwritten on the tablet';
-    } else if (c.folder.isEmpty) {
-      title = 'Notes';
-    } else {
-      // The first part of a notebook folder is the virtual one.
-      final parts = c.folder.split('/');
-      final books = inNotebooks(c.folder);
-      crumbs.add(books ? ('Notebooks', onyxFolder) : ('Notes', ''));
-      for (var i = books ? 1 : 0; i < parts.length - 1; i++) {
-        crumbs.add((parts[i], parts.sublist(0, i + 1).join('/')));
-      }
-      title = parts.last;
-    }
-    if (crumbs.isEmpty) {
-      return Padding(
-        padding: EdgeInsets.fromLTRB(pad, 10, pad, 0),
-        child: Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 14, children: [
-          Text(title, style: titleText(p, size: pad < 24 ? 28 : 32)),
-          if (sub != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(sub, style: TextStyle(fontSize: 15, color: p.muted)),
-            ),
-        ]),
-      );
-    }
-    return Padding(
-      padding: EdgeInsets.fromLTRB(pad - 4, context.touch ? 0 : 4, pad, 0),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-          for (final (label, path) in crumbs) ...[
-            InkWell(
-              onTap: () => _select(path),
-              borderRadius: BorderRadius.circular(corner),
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: context.touch ? 14 : 5, horizontal: 4),
-                child: Text(label,
-                    style: TextStyle(
-                        fontSize: 14.5,
-                        color: p.muted,
-                        decoration: TextDecoration.underline,
-                        decorationColor: p.muted)),
-              ),
-            ),
-            Text('/', style: TextStyle(fontSize: 14.5, color: p.muted)),
-          ],
-        ]),
-        Padding(
-          padding: const EdgeInsets.only(left: 4),
-          child: Text(title, style: titleText(p, size: pad < 24 ? 28 : 32)),
+  /// The folders above the current one, each a link.
+  Widget? _crumbs(BuildContext context) {
+    if (_searching || c.folder.isEmpty || isVirtual(c.folder) && !isUnder(c.folder, onyxFolder)) return null;
+    // The first part of a notebook folder is the virtual one.
+    final parts = c.folder.split('/'), books = inNotebooks(c.folder);
+    final crumbs = [
+      books ? ('Notebooks', onyxFolder) : ('Notes', ''),
+      for (var i = books ? 1 : 0; i < parts.length - 1; i++) (parts[i], parts.sublist(0, i + 1).join('/')),
+    ];
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      for (final (label, path) in crumbs) ...[
+        SizedBox(
+          height: context.lookTouch ? 48 : null,
+          child: TextButton(onPressed: () => _select(path), child: Text(label)),
         ),
-      ]),
-    );
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Text('/', style: context.quiet),
+        ),
+      ],
+    ]);
   }
 
-  Widget _grid(BuildContext context, double pad) {
-    final p = context.palette;
-    final searching = c.query.trim().isNotEmpty;
-    final String emptyText;
-    if (searching) {
-      emptyText = 'Nothing matches “${c.query.trim()}”.';
+  /// The name of the current folder, under the folders above it.
+  Widget _heading(BuildContext context) {
+    final String title;
+    String? note;
+    if (_searching) {
+      final n = c.notes.length;
+      title = 'Search';
+      note = n == 0 ? 'No matches' : '$n match${n > 1 ? 'es' : ''}';
     } else if (c.folder == recentFolder) {
-      emptyText = 'Notes you open on this device appear here.';
+      title = 'Recent';
+      note = 'Opened on this device';
     } else {
-      emptyText = 'No notes here yet. Press + to start one.';
+      title = c.folder.isEmpty ? 'Notes' : basenameOf(c.folder);
     }
-    return NoteGrid(
-      controller: c,
-      pad: pad,
-      folders: c.subfolders,
-      notes: c.notes,
-      showFolders: searching || c.folder == recentFolder,
-      onOpenFolder: _select,
-      onOpenNote: (path) => openNote(path),
-      onFolderMenu: (f) => _folderMenu(f, null),
-      empty: Padding(
-        padding: const EdgeInsets.only(top: 40),
-        child: Text(emptyText, style: noteText(p, size: 16, color: p.muted)),
-      ),
-    );
+    return PageHead(above: context.narrow ? null : _crumbs(context), child: Head(title, note: note));
   }
+
+  Widget _grid(BuildContext context) => NoteGrid(
+        controller: c,
+        folders: c.subfolders,
+        notes: c.notes,
+        showFolders: _searching || c.folder == recentFolder,
+        onOpenFolder: _select,
+        onOpenNote: (path) => openNote(path),
+        onFolderMenu: _folderMenu,
+        empty: _searching
+            ? LookEmpty('Nothing found', text: 'Nothing matches “${c.query.trim()}”.')
+            : c.folder == recentFolder
+                ? const LookEmpty('Nothing opened yet', text: 'Notes you open on this device appear here.')
+                : LookEmpty('No notes here yet',
+                    text: context.narrow ? 'Press + to start one.' : 'Press New note to start one.'),
+      );
 }

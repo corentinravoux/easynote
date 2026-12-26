@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../app/settings.dart';
 import '../format/today_list.dart' show dayMonth;
+import '../look/look.dart';
 import '../onyx/onyx_uploader.dart';
 import '../platform/onyx_job.dart';
 import '../sync/github_remote.dart';
 import '../sync/remote_repo.dart';
-import 'theme.dart';
+import 'parts.dart';
 
 /// Where notes sync to, this device's name, and display options.
 class SettingsPage extends StatefulWidget {
@@ -52,6 +53,7 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _hasToken = false;
   bool _showToken = false;
   String? _test;
+  bool _reached = false;
   bool _testing = false;
 
   @override
@@ -119,15 +121,18 @@ class _SettingsPageState extends State<SettingsPage> {
     final s = _collect();
     final token = _token.text.trim().isNotEmpty ? _token.text.trim() : await widget.tokens.read();
     String result;
+    var reached = false;
     if (!s.configured || token == null || token.isEmpty) {
       result = 'Fill in owner, repository and token first.';
     } else {
       try {
         await GithubRemote(owner: s.owner, repo: s.repo, branch: s.branch, token: token).headSha();
+        reached = true;
         result = 'Connected. ${s.owner}/${s.repo} on ${s.branch} is reachable.';
         final books = onyxBranch(s, token);
         if (books != null) {
-          result += await books.head() == null
+          reached = await books.head() != null;
+          result += !reached
               ? ' ${s.owner}/${s.notebooksRepo} is not: check its name, and add it to the repositories of the token.'
               : ' So is ${s.owner}/${s.notebooksRepo}.';
         }
@@ -141,6 +146,7 @@ class _SettingsPageState extends State<SettingsPage> {
       setState(() {
         _testing = false;
         _test = result;
+        _reached = reached;
       });
     }
   }
@@ -163,20 +169,18 @@ class _SettingsPageState extends State<SettingsPage> {
       if (mounted) Navigator.of(context).pop();
     } on Exception catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Could not store the token in the system keyring: $e'),
-      ));
+      say(context, 'Could not store the token in the system keyring: $e');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
+    final strong = context.words.bodyMedium!.copyWith(fontWeight: LookWeight.medium);
     Widget field(String label, TextEditingController ctrl, {String? hint, String? help, bool obscure = false, Widget? suffix}) =>
         Padding(
-          padding: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.only(bottom: 18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.ink)),
+            Text(label, style: strong),
             const SizedBox(height: 6),
             TextField(
               controller: ctrl,
@@ -186,46 +190,38 @@ class _SettingsPageState extends State<SettingsPage> {
               decoration: InputDecoration(hintText: hint, suffixIcon: suffix),
             ),
             if (help != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(help, style: TextStyle(fontSize: 14, color: p.muted, height: 1.35)),
-              ),
+              Padding(padding: const EdgeInsets.only(top: 6), child: Text(help, style: context.words.bodySmall)),
           ]),
         );
 
-    Widget section(String title, List<Widget> children) => Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-          decoration: BoxDecoration(
-            color: p.card,
-            borderRadius: BorderRadius.circular(corner),
-            border: Border.all(color: p.border),
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: titleText(p, size: 19)),
-              const SizedBox(height: 14),
-              ...children,
-            ]),
-          ),
+    Widget option(String label, String help, bool value, ValueChanged<bool> onChanged) => SwitchListTile(
+          value: value,
+          onChanged: onChanged,
+          title: Text(label, style: strong),
+          subtitle: Text(help),
+        );
+
+    Widget section(String title, List<Widget> children) => Padding(
+          padding: const EdgeInsets.only(bottom: 28),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Semantics(header: true, child: Text(title, style: context.words.titleMedium)),
+            const SizedBox(height: LookSpace.s),
+            ...children,
+          ]),
         );
 
     return Scaffold(
       appBar: AppBar(
+        leading: const Back(),
+        titleSpacing: LookSpace.xs,
         title: const Text('Settings'),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: FilledButton(
-              onPressed: _save,
-              child: const Text('Save settings'),
-            ),
-          ),
+          FilledButton(onPressed: _save, child: const Text('Save settings')),
+          SizedBox(width: context.narrow ? LookSpace.m : LookSpace.xl),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+        padding: EdgeInsets.fromLTRB(pageSide(context.narrow), LookSpace.l, pageSide(context.narrow), 48),
         children: [
           Center(
             child: ConstrainedBox(
@@ -236,9 +232,9 @@ class _SettingsPageState extends State<SettingsPage> {
                     'Notes sync to one private repository when the app opens and when you close a note. '
                     'Create the repository on github.com with a README, then a fine-grained token limited to it, '
                     'with the Contents permission set to read and write.',
-                    style: TextStyle(fontSize: 14, color: p.muted, height: 1.4),
+                    style: context.quiet,
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: LookSpace.xl),
                   field('Owner', _owner, hint: 'your GitHub user name'),
                   field('Repository', _repo, hint: 'the private notes repository'),
                   field('Branch', _branch, hint: 'main'),
@@ -254,20 +250,18 @@ class _SettingsPageState extends State<SettingsPage> {
                     help: 'Kept in the system keyring, never in a file.',
                     suffix: IconButton(
                       tooltip: _showToken ? 'Hide token' : 'Show token',
-                      icon: Icon(_showToken ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
+                      icon: Icon(_showToken ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                       onPressed: () => setState(() => _showToken = !_showToken),
                     ),
                   ),
-                  Row(children: [
-                    OutlinedButton(
-                      onPressed: _testing ? null : _testConnection,
-                      child: Text(_testing ? 'Testing…' : 'Test connection'),
-                    ),
-                  ]),
-                  if (_test != null)
+                  ElevatedButton(
+                    onPressed: _testing ? null : _testConnection,
+                    child: Text(_testing ? 'Testing' : 'Test connection'),
+                  ),
+                  if (_test case final t?)
                     Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Text(_test!, style: TextStyle(fontSize: 14, color: p.ink, height: 1.35)),
+                      padding: const EdgeInsets.only(top: LookSpace.m),
+                      child: _reached ? Text(t) : Said(t, bad: true),
                     ),
                 ]),
                 section('This device', [
@@ -281,36 +275,19 @@ class _SettingsPageState extends State<SettingsPage> {
                 ]),
                 if (widget.onyxCache != null)
                   section('Handwritten notebooks', [
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: _sendOnyx,
-                      onChanged: _toggleOnyx,
-                      title: Text('Send notebooks', style: TextStyle(color: p.ink, fontWeight: FontWeight.w700)),
-                      subtitle: Text(
-                          'For an Onyx Boox tablet: the notebooks of its Notes app go to the notebooks repository set '
-                          'above, latest version only, and can be read on every device.',
-                          style: TextStyle(color: p.muted)),
-                    ),
-                    if (_sendOnyx) ...[
-                      if (_onyxState != null)
-                        Text(_onyxState!, style: TextStyle(fontSize: 14, color: p.ink, height: 1.4)),
-                      if (_onyxLast != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Text(_describe(_onyxLast!),
-                              style: TextStyle(fontSize: 14, color: p.ink, height: 1.4)),
-                        ),
-                    ],
+                    option(
+                        'Send notebooks',
+                        'For an Onyx Boox tablet: the notebooks of its Notes app go to the notebooks repository set '
+                            'above, latest version only, and can be read on every device.',
+                        _sendOnyx,
+                        _toggleOnyx),
+                    if (_sendOnyx)
+                      for (final t in [?_onyxState, if (_onyxLast case final r?) _describe(r)])
+                        Padding(padding: const EdgeInsets.only(top: LookSpace.m), child: Text(t)),
                   ]),
                 section('Display', [
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _eink,
-                    onChanged: (v) => setState(() => _eink = v),
-                    title: Text('E-ink mode', style: TextStyle(color: p.ink, fontWeight: FontWeight.w700)),
-                    subtitle: Text('Black on white, no animations. For e-ink tablets.',
-                        style: TextStyle(color: p.muted)),
-                  ),
+                  option('E-ink mode', 'Black on white, no animations. For e-ink tablets.', _eink,
+                      (v) => setState(() => _eink = v)),
                 ]),
               ]),
             ),
