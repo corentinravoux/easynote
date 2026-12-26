@@ -37,11 +37,9 @@ mv "$dest.new" "$dest"
 png="$dest/data/flutter_assets/assets/icon/easynote.png"
 mkdir -p "$hicolor/512x512/apps"
 cp "$png" "$hicolor/512x512/apps/io.easynote.app.png"
-if [[ -f "$here/lib/look/icon.svg" ]]; then
+if [[ -f "$here/assets/icon/easynote.svg" ]]; then
   mkdir -p "$hicolor/scalable/apps"
-  cp "$here/lib/look/icon.svg" "$hicolor/scalable/apps/io.easynote.app.svg"
-else
-  rm -f "$hicolor/scalable/apps/io.easynote.app.svg"  # an older logo
+  cp "$here/assets/icon/easynote.svg" "$hicolor/scalable/apps/io.easynote.app.svg"
 fi
 rm -f "$hicolor/512x512/apps/easynote.png" "$apps/easynote.desktop"  # older installs
 

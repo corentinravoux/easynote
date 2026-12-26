@@ -5,11 +5,10 @@ import 'package:flutter/services.dart';
 
 import '../../app/controller.dart';
 import '../../format/note.dart';
-import '../../look/look.dart';
 import '../../store/paths.dart';
 import '../dialogs.dart';
 import '../sync_badge.dart';
-import '../parts.dart';
+import '../theme.dart';
 import 'editor_model.dart';
 import 'item_row.dart';
 
@@ -198,7 +197,7 @@ class _EditorPageState extends State<EditorPage> {
       final notice = c.notice;
       if (notice != null && mounted) {
         c.notice = null;
-        say(context, notice);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(notice)));
       }
     }
     if (push && _savedLocally) {
@@ -272,7 +271,7 @@ class _EditorPageState extends State<EditorPage> {
 
   Future<void> _delete() async {
     final path = _path;
-    final ok = await confirmDelete(
+    final ok = await confirm(
       context,
       title: 'Delete this note?',
       body: 'It disappears from every device at the next sync. Its history stays in the GitHub repo.',
@@ -287,7 +286,8 @@ class _EditorPageState extends State<EditorPage> {
 
   @override
   Widget build(BuildContext context) {
-    final narrow = context.narrow;
+    final p = context.palette;
+    final narrow = MediaQuery.sizeOf(context).width < 700;
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) _close();
@@ -298,12 +298,13 @@ class _EditorPageState extends State<EditorPage> {
           const SingleActivator(LogicalKeyboardKey.keyS, control: true): _flush,
         },
         child: Scaffold(
-          appBar: _bar(narrow),
+          backgroundColor: narrow ? p.card : p.desk,
+          appBar: _bar(p, narrow),
           body: _loading
               ? const SizedBox.shrink()
               : Column(children: [
-                  Expanded(child: _note(narrow)),
-                  if (narrow) _toolbar(),
+                  Expanded(child: _card(p, narrow)),
+                  if (narrow) _toolbar(p),
                 ]),
         ),
       ),
@@ -312,45 +313,57 @@ class _EditorPageState extends State<EditorPage> {
 
   String get _folder => _path != null ? parentOf(_path!) : widget.folder;
 
-  PreferredSizeWidget _bar(bool narrow) => AppBar(
-        titleSpacing: LookSpace.xs,
-        leading: const Back(tooltip: 'Close and save'),
-        title: Text(
-          _folder.isEmpty || _folder == recentFolder ? 'Notes' : _folder.replaceAll('/', ' / '),
-          style: context.quiet,
+  PreferredSizeWidget _bar(Palette p, bool narrow) {
+    // On a phone the bar and the note are one sheet.
+    final ground = narrow ? p.card : p.desk;
+    return AppBar(
+      backgroundColor: ground,
+      systemOverlayStyle: overlay(ground),
+      titleSpacing: 0,
+      leading: IconButton(
+        tooltip: 'Close and save',
+        icon: const Icon(Icons.arrow_back),
+        onPressed: () => Navigator.of(context).maybePop(),
+      ),
+      title: Text(
+        _folder.isEmpty || _folder == recentFolder ? 'Notes' : _folder.replaceAll('/', ' / '),
+        style: TextStyle(fontFamily: sans, fontSize: 15, color: p.muted),
+      ),
+      actions: [
+        ListenableBuilder(
+          listenable: c,
+          builder: (_, _) => SyncBadge(
+            status: c.status,
+            compact: narrow,
+            onSync: _flush,
+            onSettings: widget.onSettings,
+          ),
         ),
-        actions: [
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: narrow ? 160 : 280),
-            child: ListenableBuilder(
-              listenable: c,
-              builder: (_, _) => SyncBadge(status: c.status, onSync: _flush, onSettings: widget.onSettings),
-            ),
-          ),
-          SizedBox(width: narrow ? LookSpace.s : LookSpace.xl),
-          if (!narrow) ..._itemButtons(),
-          PopupMenuButton<String>(
-            tooltip: 'More',
-            padding: EdgeInsets.zero,
-            popUpAnimationStyle: context.motion,
-            icon: const Icon(Icons.more_vert_rounded),
-            onSelected: (v) => switch (v) {
-              'move' => _moveTo(),
-              'rename' => _renameFile(),
-              'delete' => _delete(),
-              _ => null,
-            },
-            itemBuilder: (_) => [
-              if (_path != null) const PopupMenuItem(value: 'move', child: Text('Move to folder…')),
-              if (_path != null) const PopupMenuItem(value: 'rename', child: Text('Rename file after title')),
-              PopupMenuItem(value: 'delete', child: Text('Delete note', style: TextStyle(color: context.look.bad))),
-            ],
-          ),
-          const SizedBox(width: LookSpace.s),
+        if (!narrow) ...[
+          const SizedBox(width: 8),
+          ..._itemButtons(p),
         ],
-      );
+        PopupMenuButton<String>(
+          tooltip: 'More',
+          icon: const Icon(Icons.more_vert),
+          onSelected: (v) => switch (v) {
+            'move' => _moveTo(),
+            'rename' => _renameFile(),
+            'delete' => _delete(),
+            _ => null,
+          },
+          itemBuilder: (_) => [
+            if (_path != null) const PopupMenuItem(value: 'move', child: Text('Move to folder…')),
+            if (_path != null) const PopupMenuItem(value: 'rename', child: Text('Rename file after title')),
+            const PopupMenuItem(value: 'delete', child: Text('Delete note')),
+          ],
+        ),
+        const SizedBox(width: 8),
+      ],
+    );
+  }
 
-  List<Widget> _itemButtons() => [
+  List<Widget> _itemButtons(Palette p) => [
         IconButton(
           tooltip: 'Checkbox (Ctrl+Enter)',
           icon: const Icon(Icons.check_box_outlined),
@@ -358,22 +371,22 @@ class _EditorPageState extends State<EditorPage> {
         ),
         IconButton(
           tooltip: 'Outdent (Shift+Tab)',
-          icon: const Icon(Icons.format_indent_decrease_rounded),
+          icon: const Icon(Icons.format_indent_decrease),
           onPressed: () => _structural(_model.outdent(_current, _caret(_current))),
         ),
         IconButton(
           tooltip: 'Indent (Tab)',
-          icon: const Icon(Icons.format_indent_increase_rounded),
+          icon: const Icon(Icons.format_indent_increase),
           onPressed: () => _structural(_model.indent(_current, _caret(_current))),
         ),
       ];
 
-  Widget _toolbar() => Container(
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: context.look.line))),
+  Widget _toolbar(Palette p) => Container(
+        decoration: BoxDecoration(color: p.card, border: Border(top: BorderSide(color: p.border))),
         child: SafeArea(
           top: false,
           child: Row(children: [
-            ..._itemButtons(),
+            ..._itemButtons(p),
             IconButton(
               tooltip: 'Delete item',
               icon: const Icon(Icons.backspace_outlined),
@@ -392,61 +405,79 @@ class _EditorPageState extends State<EditorPage> {
             const Spacer(),
             IconButton(
               tooltip: 'New item',
-              icon: const Icon(Icons.keyboard_return_rounded),
+              icon: const Icon(Icons.keyboard_return),
               onPressed: () => _structural(_model.enter(_current, _caret(_current))),
             ),
           ]),
         ),
       );
 
-  Widget _note(bool narrow) {
-    final title = context.words.headlineMedium!;
+  Widget _card(Palette p, bool narrow) {
+    final hpad = narrow ? 16.0 : 32.0;
+    final title = titleText(p, size: narrow ? 24 : 28);
     return ListView(
-      padding: EdgeInsets.fromLTRB(pageSide(narrow), narrow ? LookSpace.xs : 28, pageSide(narrow), 48),
+      padding: EdgeInsets.fromLTRB(narrow ? 0 : 24, narrow ? 0 : 8, narrow ? 0 : 24, 48),
       children: [
         Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              TextField(
-                controller: _title,
-                focusNode: _titleFocus,
-                style: title,
-                maxLines: null,
-                textInputAction: TextInputAction.next,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (_) => _changed(),
-                onEditingComplete: () => _focusRow(0, end: false),
-                decoration: bareField(hint: 'Title', hintStyle: title.copyWith(color: context.look.muted)),
+            child: Container(
+              clipBehavior: narrow ? Clip.none : Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: p.card,
+                borderRadius: BorderRadius.circular(narrow ? 0 : corner),
               ),
-              SizedBox(height: narrow ? LookSpace.s : LookSpace.l),
-              for (var i = 0; i < _rows.length; i++)
-                ItemRow(
-                  key: ObjectKey(_rows[i]),
-                  line: _model.lines[i],
-                  controller: _rows[i].text,
-                  focusNode: _rows[i].focus,
-                  keys: _keys(i),
-                  onChanged: (t) {
-                    final f = _model.setText(i, t);
-                    if (f != null) {
-                      _structural(f);
-                    } else {
-                      _changed();
-                    }
-                  },
-                  onChecked: (v) {
-                    setState(() => _model.setChecked(i, v));
-                    _changed();
-                  },
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(narrow ? 0 : corner),
+                border: narrow ? null : Border.all(color: p.border),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(hpad, narrow ? 6 : 28, hpad, 6),
+                  child: TextField(
+                    controller: _title,
+                    focusNode: _titleFocus,
+                    style: title,
+                    maxLines: null,
+                    textInputAction: TextInputAction.next,
+                    textCapitalization: TextCapitalization.sentences,
+                    onChanged: (_) => _changed(),
+                    onEditingComplete: () => _focusRow(0, end: false),
+                    decoration: bareField(hint: 'Title', hintStyle: title.copyWith(color: p.muted)),
+                  ),
                 ),
-              // Below the last line, a tap goes to its end.
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _focusRow(_rows.length - 1, end: true),
-                child: const SizedBox(height: 130),
-              ),
-            ]),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(hpad - 8, 8, hpad, 24 + lineHeight * 3),
+                  child: Column(children: [
+                      for (var i = 0; i < _rows.length; i++)
+                        ItemRow(
+                          key: ObjectKey(_rows[i]),
+                          line: _model.lines[i],
+                          controller: _rows[i].text,
+                          focusNode: _rows[i].focus,
+                          keys: _keys(i),
+                          onChanged: (t) {
+                            final f = _model.setText(i, t);
+                            if (f != null) {
+                              _structural(f);
+                            } else {
+                              _changed();
+                            }
+                          },
+                          onChecked: (v) {
+                            setState(() => _model.setChecked(i, v));
+                            _changed();
+                          },
+                        ),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _focusRow(_rows.length - 1, end: true),
+                        child: const SizedBox(height: lineHeight * 2, width: double.infinity),
+                      ),
+                  ]),
+                ),
+              ]),
+            ),
           ),
         ),
       ],

@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../app/controller.dart';
-import '../look/look.dart';
 import '../store/paths.dart';
-import 'parts.dart';
-import 'sync_badge.dart';
+import 'theme.dart';
 
-/// The menu of a wide window: the pages, the folders, and at the bottom the
-/// settings and the state of the sync.
+/// Desktop sidebar: Today, Recent, the top level, and the folder tree.
 class FolderTree extends StatefulWidget {
   final AppController controller;
   final void Function(String folder) onSelect;
-  final void Function(String folder, Offset at) onFolderMenu;
-  final VoidCallback onNewFolder, onSettings;
+  final void Function(String folder) onFolderMenu;
+  final VoidCallback onNewFolder;
+  final Widget footer;
 
   /// Number of handwritten notebooks; no entry when zero.
   final int notebooks;
@@ -23,8 +21,9 @@ class FolderTree extends StatefulWidget {
     required this.onSelect,
     required this.onFolderMenu,
     required this.onNewFolder,
-    required this.onSettings,
+    required this.footer,
     this.notebooks = 0,
+
   });
 
   @override
@@ -36,6 +35,7 @@ class _FolderTreeState extends State<FolderTree> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final c = widget.controller;
     final selected = c.query.isEmpty ? c.folder : null;
 
@@ -49,14 +49,15 @@ class _FolderTreeState extends State<FolderTree> {
       for (final f in c.childFolders(parent)) {
         final hasKids = c.childFolders(f).isNotEmpty;
         final open = !_collapsed.contains(f);
-        rows.add(_FolderRow(
-          basenameOf(f),
+        rows.add(_TreeRow(
+          label: basenameOf(f),
+          icon: Icons.folder_outlined,
           depth: depth,
-          on: selected == f,
-          open: hasKids ? open : null,
-          onFold: () => setState(() => open ? _collapsed.add(f) : _collapsed.remove(f)),
+          selected: selected == f,
+          expanded: hasKids ? open : null,
+          onToggle: () => setState(() => open ? _collapsed.add(f) : _collapsed.remove(f)),
           onTap: () => widget.onSelect(f),
-          onMenu: (at) => widget.onFolderMenu(f, at),
+          onMenu: () => widget.onFolderMenu(f),
           count: c.countUnder(f),
         ));
         if (hasKids && open) addChildren(f, depth + 1);
@@ -65,101 +66,165 @@ class _FolderTreeState extends State<FolderTree> {
 
     addChildren('', 0);
 
-    Widget page(String label, String folder, {bool? on, int? count}) =>
-        LookMenu(label, on: on ?? selected == folder, count: count, onTap: () => widget.onSelect(folder));
-
-    return LookSide(
-      logo: const Logo(),
-      name: 'easynote',
-      last: [
-        const SizedBox(height: LookSpace.s),
-        LookMenu('Settings', onTap: widget.onSettings),
+    return Container(
+      color: p.rail,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(LookSpace.m, 2, LookSpace.xs, 0),
+          padding: const EdgeInsets.fromLTRB(18, 20, 20, 16),
           child: Row(children: [
-            Expanded(child: SyncBadge(status: c.status, onSync: c.sync, onSettings: widget.onSettings)),
-            const SizedBox(width: LookSpace.s),
-            IconButton(tooltip: 'Sync now (F5)', onPressed: c.sync, icon: const Icon(Icons.sync_rounded, size: 18)),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.asset('assets/icon/easynote.png', width: 28, height: 28,
+                  filterQuality: FilterQuality.medium),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text('easynote',
+                  style: titleText(p, size: 21, color: p.ink), overflow: TextOverflow.ellipsis),
+            ),
           ]),
         ),
-      ],
-      children: [
-        if (c.today != null) page('Today', todayFolder),
-        page('Recent', recentFolder),
-        page('Notes', ''),
-        if (c.projects != null) page('Projects', projectsFolder),
-        if (widget.notebooks > 0)
-          page('Notebooks', onyxFolder, on: selected != null && inNotebooks(selected), count: widget.notebooks),
-        LookGroup('Folders',
-            end: IconButton(
-                tooltip: 'New folder', onPressed: widget.onNewFolder, icon: const Icon(Icons.add_rounded, size: 18))),
-        if (rows.isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(LookSpace.m, LookSpace.xs, LookSpace.m, 0),
-            child: Text('No folders yet.', style: context.words.bodySmall),
+        if (c.today != null)
+          _TreeRow(
+            label: 'Today',
+            icon: Icons.today_outlined,
+            depth: 0,
+            selected: selected == todayFolder,
+            onTap: () => widget.onSelect(todayFolder),
           ),
-        ...rows,
-      ],
+        if (c.projects != null)
+          _TreeRow(
+            label: 'Projects',
+            icon: Icons.account_tree_outlined,
+            depth: 0,
+            selected: selected == projectsFolder,
+            onTap: () => widget.onSelect(projectsFolder),
+          ),
+        _TreeRow(
+          label: 'Recent',
+          icon: Icons.history,
+          depth: 0,
+          selected: selected == recentFolder,
+          onTap: () => widget.onSelect(recentFolder),
+        ),
+        _TreeRow(
+          label: 'Notes',
+          icon: Icons.inbox_outlined,
+          depth: 0,
+          selected: selected == '',
+          onTap: () => widget.onSelect(''),
+        ),
+        if (widget.notebooks > 0)
+          _TreeRow(
+            label: 'Notebooks',
+            icon: Icons.auto_stories_outlined,
+            depth: 0,
+            selected: selected != null && inNotebooks(selected),
+            onTap: () => widget.onSelect(onyxFolder),
+            count: widget.notebooks,
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 8, 4),
+          child: Row(children: [
+            Text('Folders', style: TextStyle(fontSize: 13, color: p.muted, fontWeight: FontWeight.w700)),
+            const Spacer(),
+            IconButton(
+              tooltip: 'New folder',
+              visualDensity: VisualDensity.compact,
+              iconSize: 18,
+              color: p.muted,
+              onPressed: widget.onNewFolder,
+              icon: const Icon(Icons.create_new_folder_outlined),
+            ),
+          ]),
+        ),
+        Expanded(
+          child: rows.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                  child: Text('No folders yet.', style: TextStyle(fontSize: 13, color: p.muted)),
+                )
+              : ListView(padding: const EdgeInsets.only(bottom: 12), children: rows),
+        ),
+        Divider(color: p.border),
+        widget.footer,
+      ]),
     );
   }
 }
 
-/// As LookMenu, at any depth, with a sign that folds what is inside and a menu of its own.
-class _FolderRow extends StatelessWidget {
+class _TreeRow extends StatelessWidget {
   final String label;
-  final int depth, count;
-  final bool on;
+  final IconData icon;
+  final int depth;
+  final bool selected;
+  final bool? expanded;
+  final VoidCallback onTap;
+  final VoidCallback? onToggle;
+  final VoidCallback? onMenu;
+  final int? count;
 
-  /// Null when nothing is inside.
-  final bool? open;
-  final VoidCallback onTap, onFold;
-  final void Function(Offset at) onMenu;
-
-  const _FolderRow(
-    this.label, {
+  const _TreeRow({
+    required this.label,
+    required this.icon,
     required this.depth,
-    required this.count,
-    required this.on,
-    required this.open,
+    required this.selected,
     required this.onTap,
-    required this.onFold,
-    required this.onMenu,
+    this.expanded,
+    this.onToggle,
+    this.onMenu,
+    this.count,
   });
 
   @override
   Widget build(BuildContext context) {
-    final look = context.look, color = on ? look.onSelected : null;
-    return Semantics(
-      selected: on,
-      child: Press(
-        grow: 0,
-        on: on,
-        onTap: onTap,
-        onMenu: onMenu,
-        child: Container(
-          height: context.lookTouch ? 48 : LookSize.menuRow,
-          padding: EdgeInsets.only(left: LookSpace.m + 16 * depth, right: LookSpace.m),
-          child: Row(children: [
-            Expanded(
-              child: Row(children: [
-                Flexible(
-                  child: Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.words.bodyLarge!
-                          .copyWith(color: color, fontWeight: on ? LookWeight.strong : LookWeight.normal)),
-                ),
-                if (open case final open?)
-                  IconButton(
-                    tooltip: open ? 'Fold' : 'Unfold',
-                    onPressed: onFold,
-                    icon: Icon(open ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
-                        size: 18, color: color ?? look.muted),
-                  ),
-              ]),
-            ),
-            if (count > 0) Text('$count', style: context.words.bodySmall!.copyWith(color: color)),
-          ]),
+    final p = context.palette;
+    final on = selected ? p.onMarker : p.ink;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 1),
+      child: Material(
+        color: selected ? p.marker : Colors.transparent,
+        borderRadius: BorderRadius.circular(corner),
+        child: RingInkWell(
+          radius: BorderRadius.circular(corner),
+          ring: p.ink,
+          hoverColor: p.ink.withValues(alpha: 0.09),
+          onTap: onTap,
+          onMenu: onMenu,
+          child: Container(
+            height: context.touch ? 48 : 36,
+            padding: EdgeInsets.only(left: 4.0 + 16 * depth, right: 10),
+            child: Row(children: [
+              SizedBox(
+                width: context.touch ? 40 : 24,
+                child: expanded == null
+                    ? null
+                    : InkResponse(
+                        radius: 16,
+                        onTap: onToggle,
+                        child: Center(
+                          child: Icon(expanded! ? Icons.expand_more : Icons.chevron_right,
+                              size: 19, color: selected ? on : p.muted),
+                        ),
+                      ),
+              ),
+              SizedBox(
+                  width: 20,
+                  child: Align(alignment: Alignment.centerLeft, child: Icon(icon, size: 19, color: selected ? on : p.muted))),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(label,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: on,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                    )),
+              ),
+              if (count != null && count! > 0)
+                Text('$count', style: TextStyle(fontSize: 13, color: selected ? on : p.muted)),
+            ]),
+          ),
         ),
       ),
     );

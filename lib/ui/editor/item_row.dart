@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../format/note.dart';
-import '../../look/look.dart';
-import '../parts.dart';
+import '../theme.dart';
 
 /// Keys the editor handles itself instead of the text field.
 class RowKeys {
@@ -82,30 +81,29 @@ class ItemRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = context.look, touch = context.lookTouch;
+    final p = context.palette;
     final done = line.kind == ItemKind.done;
-    final style = context.noteText.copyWith(
-      color: done ? look.muted : null,
+    final style = noteText(p).copyWith(
+      color: done ? p.muted : p.ink,
       decoration: done ? TextDecoration.lineThrough : null,
-      decorationColor: look.muted,
-      decorationThickness: 1.5,
+      decorationColor: p.muted,
     );
-    final height = MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
-    // On a touch screen the lines stand apart, a box more, so that it can be hit.
-    final apart = !touch
-        ? 2.0
-        : line.isCheckbox
-            ? (48 - height).clamp(0, 48) / 2
-            : 6.0;
+    // On a touch screen the lines stand apart, so that a box can be hit.
+    final apart = context.touch ? 6.0 : 0.0;
     return Padding(
-      padding: EdgeInsets.only(left: 28.0 * line.indent),
+      padding: EdgeInsets.only(left: 24.0 * line.indent),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(
-          width: 36,
-          height: height + 2 * apart,
+          width: context.touch ? 40 : 30,
+          height: lineHeight + 2 * apart,
           child: switch (line.kind) {
-            ItemKind.bullet => const Align(
-                alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(left: 8), child: Dot())),
+            ItemKind.bullet => Center(
+                child: Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(color: p.ink, shape: BoxShape.circle),
+                ),
+              ),
             ItemKind.todo || ItemKind.done => InkBox(checked: done, onChanged: onChecked),
             ItemKind.plain => null,
           },
@@ -124,7 +122,7 @@ class ItemRow extends StatelessWidget {
               textCapitalization: TextCapitalization.sentences,
               onEditingComplete: keys.onEnter,
               onChanged: onChanged,
-              decoration: bareField(padding: EdgeInsets.symmetric(vertical: apart)),
+              decoration: bareField().copyWith(contentPadding: EdgeInsets.symmetric(vertical: apart)),
             ),
           ),
         ),
@@ -133,21 +131,34 @@ class ItemRow extends StatelessWidget {
   }
 }
 
-/// The box of a line, at the left of the room it has: all of this room can be pressed.
+/// A square checkbox drawn in ink, sized for one line.
 class InkBox extends StatelessWidget {
   final bool checked;
   final ValueChanged<bool> onChanged;
   const InkBox({super.key, required this.checked, required this.onChanged});
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        checked: checked,
-        button: true,
-        child: Press(
-          grow: LookSpace.xs,
-          onTap: () => onChanged(!checked),
-          builder: (_, over) =>
-              Align(alignment: Alignment.centerLeft, child: Tick(checked, size: 21, over: over)),
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      checked: checked,
+      button: true,
+      child: InkResponse(
+        radius: 20,
+        onTap: () => onChanged(!checked),
+        child: Center(
+          child: Container(
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(
+              color: checked ? p.ink : Colors.transparent,
+              borderRadius: BorderRadius.circular(4.5),
+              border: Border.all(color: p.ink, width: 1.6),
+            ),
+            child: checked ? Icon(Icons.check, size: 14, color: p.card) : null,
+          ),
         ),
-      );
+      ),
+    );
+  }
 }
