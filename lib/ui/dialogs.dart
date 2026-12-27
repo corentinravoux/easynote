@@ -77,7 +77,7 @@ Future<String?> pickFolder(
               for (final f in options)
                 ListTile(
                   dense: true,
-                  titleTextStyle: const TextStyle(fontFamily: sans, fontSize: 15.5),
+                  titleTextStyle: TextStyle(fontFamily: sans, fontSize: 15.5, color: f == current ? p.onMarker : p.ink),
                   selected: f == current,
                   selectedColor: p.onMarker,
                   selectedTileColor: p.marker,

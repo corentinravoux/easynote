@@ -189,6 +189,23 @@ void main() {
     });
   }
 
+  for (final (name, p, b) in [
+    ('light', Palette.light, Brightness.light),
+    ('dark', Palette.dark, Brightness.dark),
+    ('eink', Palette.eink, Brightness.light),
+  ]) {
+    testWidgets('move to folder $name', (t) async {
+      await shot(t, 'move-to-folder-$name', phone, p, b,
+          () => EditorPage(controller: c, path: 'lya/p1d.md', folder: 'lya', onSettings: () {}), then: () async {
+        for (final press in [find.byIcon(Icons.more_vert), find.text('Move to folder…')]) {
+          await t.tap(press);
+          await t.pump();
+          await t.pump(const Duration(seconds: 1));
+        }
+      });
+    });
+  }
+
   testWidgets('desktop editor', (t) async {
     await shot(t, 'desktop-editor-light', desk, Palette.light, Brightness.light,
         () => EditorPage(controller: c, path: 'flip/growth.md', folder: 'flip', onSettings: () {}));
